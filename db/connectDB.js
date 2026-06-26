@@ -6,7 +6,7 @@ const dbConfig = {
     port: parseInt(process.env.MYSQLPORT || '3306'),
     user: process.env.MYSQLUSER || 'root',
     password: process.env.MYSQLPASSWORD || '',
-    database: process.env.MYSQLDATABASE || 'infraexpert_db',
+    database: process.env.MYSQLDATABASE || 'infraexpertdb',
     charset: 'utf8mb4',
     waitForConnections: true,
     connectionLimit: 10,

@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
@@ -7,12 +8,6 @@ import rateLimit from "express-rate-limit";
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
-import dotenv from "dotenv";
-
-// Cargar variables de entorno PRIMERO
-dotenv.config();
-
-// Importar después de dotenv.config()
 import { testConnection } from "./db/connectDB.js";
 import EmailService from "./services/BrevoService.js";
 
@@ -241,8 +236,7 @@ app.get("/api/health", async (req, res) => {
     // Importar y probar BrevoService dinámicamente para evitar errores de importación
     let emailStatus = "unknown";
     try {
-      const { BrevoService } = await import("./services/BrevoService.js");
-      emailStatus = await BrevoService.testConnection() ? "connected" : "disconnected";
+      emailStatus = await EmailService.testConnection() ? "connected" : "disconnected";
     } catch (emailError) {
       console.log("⚠️ No se pudo verificar email service:", emailError.message);
       emailStatus = "service_unavailable";
@@ -321,8 +315,7 @@ app.get("/api/config", (req, res) => {
 // ✅ NUEVO: Endpoint específico para probar email
 app.get("/api/email-status", async (req, res) => {
   try {
-    const { BrevoService } = await import("./services/BrevoService.js");
-    const smtpTest = await BrevoService.testConnection();
+    const smtpTest = await EmailService.testConnection();
     
     res.json({
       success: true,
@@ -449,8 +442,7 @@ app.listen(PORT, '0.0.0.0', async () => {
   
   // ✅ NUEVO: Verificar servicio de email
   try {
-    const { BrevoService } = await import("./services/BrevoService.js");
-    const emailTest = await BrevoService.testConnection();
+    const emailTest = await EmailService.testConnection();
     console.log("📧 Servicio de email:", emailTest ? "✅ CONECTADO" : "❌ ERROR");
     
     if (emailTest) {
