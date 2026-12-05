@@ -36,7 +36,7 @@ const buscarUsuarioParaVerificacion = async (req) => {
   }
   if (!token) return null;
   try {
-    const decodificado = jwt.verify(token, process.env.JWT_SECRET);
+    const decodificado = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
     return Usuario.buscarPorId(decodificado.usuarioId);
   } catch {
     return null;

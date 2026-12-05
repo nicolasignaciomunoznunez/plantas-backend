@@ -1,5 +1,6 @@
 import { pool } from "../db/connectDB.js";
 import { logger } from "../utils/logger.js";
+import { enteroAcotado } from "../utils/paginacion.js";
 
 export class DatoPlanta {
     constructor(dato) {
@@ -65,8 +66,8 @@ static async obtenerPorPlanta(plantId, limite = 100, pagina = 1) {
     try {
         // Asegurar que todos sean números
         const plantIdNum = Number(plantId);
-        const limiteNum = Number(limite);
-        const paginaNum = Number(pagina);
+        const limiteNum = enteroAcotado(limite, 50);
+        const paginaNum = enteroAcotado(pagina, 1, 1, 1000000);
         
         // Validar que sean números válidos
         if (isNaN(plantIdNum) || isNaN(limiteNum) || isNaN(paginaNum)) {

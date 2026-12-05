@@ -44,11 +44,29 @@ export class ContactController {
         });
       }
       
+      // Solo texto (un objeto o array haría fallar .trim())
+      if ([name, email, phone, comment].some((v) => typeof v !== 'string')) {
+        return res.status(400).json({
+          success: false,
+          message: 'Datos de contacto inválidos.'
+        });
+      }
+
+      // Nombre: una línea y largo razonable (va en el asunto del email)
+      const cleanedName = name.replace(/\s+/g, ' ').trim();
+      if (cleanedName.length < 2 || cleanedName.length > 100) {
+        return res.status(400).json({
+          success: false,
+          message: 'El nombre debe tener entre 2 y 100 caracteres.',
+          field: 'name'
+        });
+      }
+
       // 3. Limpiar y validar email
       const cleanedEmail = email.trim().toLowerCase();
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       
-      if (!emailRegex.test(cleanedEmail)) {
+      if (cleanedEmail.length > 254 || !emailRegex.test(cleanedEmail)) {
         logger.log('❌ [CONTACTO] Email inválido:', cleanedEmail);
         return res.status(400).json({
           success: false,
@@ -85,13 +103,7 @@ export class ContactController {
           success: false,
           message: 'Por favor, ingresa un número de teléfono chileno válido. Ej: +56 9 1234 5678 o 9 1234 5678',
           field: 'phone',
-          example: '+56912345678',
-          debug: {
-            original: phone,
-            cleaned: cleanedPhone,
-            formatted: formattedPhone,
-            forValidation: cleanForValidation
-          }
+          example: '+56912345678'
         });
       }
       
@@ -121,7 +133,7 @@ export class ContactController {
       
       // 6. Preparar datos para el email
       const contactData = {
-        name: name.trim(),
+        name: cleanedName,
         email: cleanedEmail,
         phone: formattedPhone,
         comment: cleanedComment,
@@ -334,8 +346,6 @@ export class ContactController {
       status: 'healthy',
       service: 'contact-api',
       timestamp: new Date().toISOString(),
-      uptime: process.uptime(),
-      memory: process.memoryUsage(),
       environment: process.env.NODE_ENV || 'development'
     };
     
@@ -345,7 +355,7 @@ export class ContactController {
       health.smtp = smtpHealthy ? 'connected' : 'disconnected';
     } catch (error) {
       health.smtp = 'error';
-      health.smtpError = error.message;
+      console.error("❌ [CONTACTO] Error SMTP en health:", error.message);
     }
     
     res.status(200).json(health);

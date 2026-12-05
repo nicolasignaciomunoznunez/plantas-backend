@@ -1,13 +1,9 @@
 import 'dotenv/config';
 import express from "express";
-import cors from "cors";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import compression from "compression";
 import rateLimit from "express-rate-limit";
-import path from 'path';
-import { fileURLToPath } from 'url';
-import fs from 'fs';
 import { testConnection } from "./db/connectDB.js";
 import EmailService from "./services/BrevoService.js";
 
@@ -23,12 +19,30 @@ import dashboardRoutes from "./routes/dashboardRoutes.js";
 // ✅ NUEVO: Importar rutas de contacto
 import contactRoutes from "./routes/contactRoutes.js";
 import { logger } from "./utils/logger.js";
+import { allowedOrigins, aplicarCabecerasCors } from "./config/cors.js";
+import { limpiarArchivosTemporales } from "./utils/archivos.js";
+import { autenticarYAutorizar } from "./middlewares/verificarToken.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 8080;
+const esProduccion = process.env.NODE_ENV === 'production';
+
+// Sin JWT_SECRET no se pueden firmar ni verificar sesiones: no arrancar
+if (!process.env.JWT_SECRET) {
+  console.error('❌ Falta JWT_SECRET en el entorno. El servidor no arranca.');
+  process.exit(1);
+}
+if (process.env.JWT_SECRET.length < 32) {
+  console.warn('⚠️ JWT_SECRET tiene menos de 32 caracteres: usa uno largo y aleatorio.');
+}
+
+// No anunciar Express en las cabeceras
+app.disable('x-powered-by');
+
+// ==================== TRUST PROXY (IMPORTANTE PARA NGINX) ====================
+// Antes de los rate limit, para que req.ip sea la IP real del cliente
+app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal', '172.26.10.94']);
 
 // 🔧 DIAGNÓSTICO MEJORADO - AL INICIO
 logger.log('🚀 ==========================================');
@@ -43,85 +57,15 @@ logger.log(`   DATABASE: ${process.env.MYSQLDATABASE}`);
 logger.log(`   CONTACT_EMAIL: ${process.env.CONTACT_EMAIL || 'contactoinfraexpert@gmail.com'}`);
 logger.log('🚀 ==========================================');
 
-// ==================== CONFIGURACIÓN CORS CORREGIDA ====================
-const allowedOrigins = [
-  // Dominios de producción
-  'https://www.infraexpert.cl',
-  'https://plantas-frontend-xly86glqe.vercel.app',
-  'https://plantas-frontend.vercel.app',
-  'https://infraexpert.cl',
-  'http://infraexpert.cl',
-  'http://www.infraexpert.cl',
-  
-  // Dominios de desarrollo
-  'http://localhost:3000',
-  'http://localhost:5173',
-  'http://localhost:8080',
-  
-  // Subdominio API (si necesitas acceso directo)
-  'https://api.infraexpert.cl',
-  'http://api.infraexpert.cl',
-  
-  // ✅ NUEVO: Agregar dominio del frontend de contacto
-  'https://infraexpert.vercel.app',
-  'http://infraexpert.vercel.app'
-];
-
-logger.log('🔒 Dominios permitidos por CORS:', allowedOrigins);
-
-// MIDDLEWARE CORS MANUAL - MÁS CONFIABLE
+// ==================== CORS ====================
+// Lista de orígenes y reglas en config/cors.js (una sola copia)
 app.use((req, res, next) => {
-  const origin = req.headers.origin;
-  
-  logger.log(`🌐 [CORS] Request desde origen: ${origin} a ${req.method} ${req.path}`);
-  
-  // Si el origen está en la lista permitida
-  if (origin && allowedOrigins.includes(origin)) {
-    res.setHeader('Access-Control-Allow-Origin', origin);
-    logger.log(`✅ [CORS] Origen permitido: ${origin}`);
-  } else if (!origin) {
-    // Permitir requests sin origen (Postman, curl, etc.)
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    logger.log(`⚠️ [CORS] Request sin origen, permitiendo acceso`);
-  } else {
-    logger.log(`❌ [CORS] Origen NO permitido: ${origin}`);
-    // Aún permitimos pero logueamos
-    res.setHeader('Access-Control-Allow-Origin', '*');
-  }
-  
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Auth-Token, x-auth-token');
-  
-  // Manejar preflight requests
+  aplicarCabecerasCors(req, res);
   if (req.method === 'OPTIONS') {
-    logger.log('🛫 [CORS] Preflight request recibida, enviando 200 OK');
     return res.status(200).end();
   }
-  
   next();
 });
-
-// También configurar CORS con el paquete como respaldo
-const corsOptions = {
-  origin: function (origin, callback) {
-    // Permitir requests sin origen
-    if (!origin) return callback(null, true);
-    
-    if (allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      logger.log(`❌ [CORS-PKG] Origen bloqueado por paquete cors: ${origin}`);
-      callback(null, true); // Temporalmente permitimos todo
-    }
-  },
-  credentials: true,
-  optionsSuccessStatus: 200,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'x-auth-token']
-};
-
-app.use(cors(corsOptions));
 
 // ==================== MIDDLEWARES DE SEGURIDAD ====================
 app.use(helmet({
@@ -145,12 +89,14 @@ app.use(helmet({
       formAction: ["'self'"]
     }
   },
-  hsts: false // Temporalmente desactivado para testing
+  // HSTS solo en producción (HTTPS detrás de Nginx), sin includeSubDomains
+  hsts: esProduccion ? { maxAge: 15552000, includeSubDomains: false } : false
 }));
 
 app.use(compression());
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+// Las fotos llegan por multipart (multer): el JSON no necesita más
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(cookieParser());
 
 // ==================== RATE LIMITING ====================
@@ -181,39 +127,37 @@ const apiLimiter = rateLimit({
 // Aplicar rate limiting
 app.use('/api/', apiLimiter);
 
-// ==================== TRUST PROXY (IMPORTANTE PARA NGINX) ====================
-app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal', '172.26.10.94']);
-
 // ==================== LOGGING MEJORADO ====================
 app.use((req, res, next) => {
   logger.log(`📨 ${req.method} ${req.path} - IP: ${req.ip} - Origin: ${req.headers.origin}`);
   next();
 });
 
-// ==================== SERVIR ARCHIVOS ESTÁTICOS ====================
-// Configurar múltiples directorios de uploads
-const staticDirs = [
-  { route: '/uploads', path: path.join(__dirname, 'uploads') },
-  { route: '/uploads/incidencias', path: path.join(__dirname, 'uploads/incidencias') },
-  { route: '/uploads/mantenimientos', path: path.join(__dirname, 'uploads/mantenimientos') },
-  { route: '/uploads/usuarios', path: path.join(__dirname, 'uploads/usuarios') }
-];
+// ==================== ARCHIVOS SUBIDOS ====================
+// uploads/ es solo almacenamiento temporal de multer: las fotos se guardan en
+// la BD (datos_imagen). No se sirve como estático (antes era público y sin
+// auth) y los temporales se borran al terminar cada petición.
+app.use(limpiarArchivosTemporales);
 
-staticDirs.forEach(({ route, path: dirPath }) => {
-  if (!fs.existsSync(dirPath)) {
-    fs.mkdirSync(dirPath, { recursive: true });
-    logger.log(`📁 Directorio creado: ${dirPath}`);
-  }
-  app.use(route, express.static(dirPath, {
-    maxAge: '30d',
-    setHeaders: (res, path) => {
-      // Agregar headers CORS para archivos estáticos también
-      res.set('Access-Control-Allow-Origin', '*');
-      res.set('Access-Control-Allow-Credentials', 'true');
-      res.set('Cache-Control', 'public, max-age=2592000'); // 30 días
-    }
-  }));
-});
+// ==================== ERRORES 5xx SIN DETALLES EN PRODUCCIÓN ====================
+// Muchos controladores responden 500 con error.message (incluye detalles de
+// MySQL). En producción se cambia por un mensaje genérico; el detalle queda
+// en los logs del servidor.
+if (esProduccion) {
+  app.use((req, res, next) => {
+    const jsonOriginal = res.json.bind(res);
+    res.json = (body) => {
+      if (res.statusCode >= 500 && body && typeof body === 'object') {
+        return jsonOriginal({
+          success: false,
+          message: 'Error interno del servidor. Intenta nuevamente más tarde.'
+        });
+      }
+      return jsonOriginal(body);
+    };
+    next();
+  });
+}
 
 // ==================== RUTAS DE LA API ====================
 app.use("/api/auth", authRoutes);
@@ -229,113 +173,55 @@ app.use("/api/contact", contactLimiter, contactRoutes);
 
 // ==================== RUTAS DE DIAGNÓSTICO ====================
 
-// Health check mejorado
+// Health check público: solo estado, sin detalles de infraestructura
 app.get("/api/health", async (req, res) => {
   try {
     const dbStatus = await testConnection();
-    
-    // Importar y probar BrevoService dinámicamente para evitar errores de importación
-    let emailStatus = "unknown";
-    try {
-      emailStatus = await EmailService.testConnection() ? "connected" : "disconnected";
-    } catch (emailError) {
-      logger.log("⚠️ No se pudo verificar email service:", emailError.message);
-      emailStatus = "service_unavailable";
-    }
-    
-    res.json({
-      success: true,
-      message: "✅ API funcionando correctamente",
-      status: "healthy",
+    res.status(dbStatus ? 200 : 503).json({
+      success: !!dbStatus,
+      status: dbStatus ? "healthy" : "degraded",
       timestamp: new Date().toISOString(),
-      server: {
-        environment: process.env.NODE_ENV,
-        port: PORT,
-        uptime: process.uptime(),
-        nodeVersion: process.version
-      },
-      database: {
-        connected: dbStatus ? true : false,
-        status: dbStatus ? "connected" : "disconnected"
-      },
-      services: {
-        email: {
-          configured: !!(process.env.EMAIL_APP_PASSWORD && process.env.EMAIL_FROM_ADDRESS),
-          status: emailStatus,
-          contact_email: process.env.CONTACT_EMAIL || 'contactoinfraexpert@gmail.com'
-        },
-        uploads: true,
-        cors: allowedOrigins
-      }
+      database: { connected: !!dbStatus }
     });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: "❌ Error en health check",
-      error: error.message
-    });
+    console.error("❌ Error en health check:", error.message);
+    res.status(503).json({ success: false, status: "unhealthy" });
   }
 });
 
-// Endpoint para verificar configuración
-app.get("/api/config", (req, res) => {
+// Configuración y estado del email: solo superadmin
+app.get("/api/config", ...autenticarYAutorizar(['superadmin']), (req, res) => {
   res.json({
     success: true,
     api: {
       version: "1.0.0",
       environment: process.env.NODE_ENV,
-      baseUrl: process.env.API_URL || `http://${req.headers.host}`,
-      cors: {
-        enabled: true,
-        allowedOrigins: allowedOrigins
-      }
+      cors: { allowedOrigins }
     },
     services: {
       database: {
         host: process.env.MYSQLHOST,
-        database: process.env.MYSQLDATABASE,
-        user: process.env.MYSQLUSER
+        database: process.env.MYSQLDATABASE
       },
       email: {
-        service: process.env.EMAIL_SERVICE,
         from: process.env.EMAIL_FROM_ADDRESS,
-        contact: process.env.CONTACT_EMAIL || 'contactoinfraexpert@gmail.com',
         configured: !!(process.env.EMAIL_APP_PASSWORD && process.env.EMAIL_FROM_ADDRESS)
-      }
-    },
-    endpoints: {
-      contact: {
-        send: "/api/contact/send",
-        test: "/api/contact/test",
-        health: "/api/contact/health"
       }
     }
   });
 });
 
-// ✅ NUEVO: Endpoint específico para probar email
-app.get("/api/email-status", async (req, res) => {
+app.get("/api/email-status", ...autenticarYAutorizar(['superadmin']), async (req, res) => {
   try {
     const smtpTest = await EmailService.testConnection();
-    
     res.json({
       success: true,
       service: "Brevo SMTP",
-      status: smtpTest ? "connected" : "disconnected",
-      configured: {
-        host: process.env.EMAIL_HOST || 'smtp-relay.brevo.com',
-        port: process.env.EMAIL_PORT || 587,
-        from: process.env.EMAIL_FROM_ADDRESS,
-        contact: process.env.CONTACT_EMAIL
-      },
-      test_endpoint: "POST /api/contact/send"
+      status: smtpTest ? "connected" : "disconnected"
     });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: "Error verificando email service",
-      error: error.message
-    });
+    console.error("❌ Error verificando email service:", error.message);
+    res.status(500).json({ success: false, message: "Error verificando email service" });
   }
 });
 
@@ -344,31 +230,7 @@ app.get("/", (req, res) => {
   res.json({
     success: true,
     message: "🏭 API InfraExpert - Sistema de Gestión de Plantas Industriales",
-    version: "1.0.0",
-    timestamp: new Date().toISOString(),
-    documentation: {
-      health: "/api/health",
-      config: "/api/config",
-      emailStatus: "/api/email-status",
-      endpoints: {
-        auth: "/api/auth",
-        plantas: "/api/plantas",
-        incidencias: "/api/incidencias",
-        mantenimientos: "/api/mantenimientos",
-        reportes: "/api/reportes",
-        dashboard: "/api/dashboard",
-        // ✅ NUEVO: Contacto
-        contact: {
-          send: "/api/contact/send (POST)",
-          test: "/api/contact/test (GET)",
-          health: "/api/contact/health (GET)"
-        }
-      }
-    },
-    support: {
-      email: process.env.EMAIL_FROM_ADDRESS || process.env.CONTACT_EMAIL || 'contactoinfraexpert@gmail.com',
-      status: "operational"
-    }
+    timestamp: new Date().toISOString()
   });
 });
 
@@ -377,49 +239,27 @@ app.get("/", (req, res) => {
 app.use('*', (req, res) => {
   res.status(404).json({
     success: false,
-    message: "Ruta no encontrada",
-    requestedUrl: req.originalUrl,
-    availableEndpoints: [
-      "/api/health",
-      "/api/config",
-      "/api/email-status",
-      "/api/auth",
-      "/api/plantas",
-      // ✅ NUEVO
-      "/api/contact/send (POST)",
-      "/api/contact/test (GET)"
-    ]
+    message: "Ruta no encontrada"
   });
 });
 
 // Error handler global
 app.use((err, req, res, next) => {
+  // JSON mal formado o demasiado grande: error del cliente, no del servidor
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ success: false, message: 'JSON inválido' });
+  }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ success: false, message: 'La petición es demasiado grande' });
+  }
+
   console.error('❌ Error global:', err.message);
   console.error('❌ Stack:', err.stack);
-  
-  // Si es error de CORS
-  if (err.message === 'Not allowed by CORS') {
-    return res.status(403).json({
-      success: false,
-      message: "Acceso no permitido desde este origen",
-      allowedOrigins: allowedOrigins,
-      yourOrigin: req.headers.origin
-    });
-  }
-  
-  // Si es error de rate limit
-  if (err.message && err.message.includes('Too many requests')) {
-    return res.status(429).json({
-      success: false,
-      message: err.message
-    });
-  }
-  
+
   res.status(500).json({
     success: false,
     message: 'Error interno del servidor',
-    error: process.env.NODE_ENV === 'development' ? err.message : undefined,
-    requestId: Date.now().toString(36)
+    error: process.env.NODE_ENV === 'development' ? err.message : undefined
   });
 });
 

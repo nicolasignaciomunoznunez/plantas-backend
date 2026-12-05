@@ -199,30 +199,7 @@ router.post("/test/upload", verificarRol(['superadmin']),
 );
 
 // Ruta OPTIONS general para todas las demás rutas
-router.options("*", (req, res) => {
-    logger.log('🛫 [GLOBAL OPTIONS] Preflight para:', req.path);
-    
-    const allowedOrigins = [
-        'https://www.infraexpert.cl',
-        'https://infraexpert.cl',
-        'http://infraexpert.cl',
-        'http://localhost:3000',
-        'http://localhost:5173',
-        'https://api.infraexpert.cl'
-    ];
-    
-    const origin = req.headers.origin;
-    
-    if (origin && allowedOrigins.includes(origin)) {
-        res.setHeader('Access-Control-Allow-Origin', origin);
-    }
-    
-    res.setHeader('Access-Control-Allow-Credentials', 'true');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization, x-auth-token');
-    
-    return res.status(200).end();
-});
+router.options("*", preflightMiddleware);
 
 // Manejador de errores específico para multer
 router.use(handleMulterError);

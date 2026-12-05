@@ -1,94 +1,64 @@
-// corsUpload.js - VERSIÓN DEFINITIVA CORREGIDA
+// corsUpload.js - CORS + multer para subir fotos de incidencias
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
+import { fileURLToPath } from 'url';
 import { logger } from "../utils/logger.js";
+import { aplicarCabecerasCors } from "../config/cors.js";
 
-// Configuración de multer
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Ruta absoluta: no depende del directorio desde el que se lance node
+const UPLOAD_DIR = path.join(__dirname, '../uploads/incidencias');
+
 const storage = multer.diskStorage({
     destination: function (req, file, cb) {
-        const uploadDir = 'uploads/incidencias/';
-        if (!fs.existsSync(uploadDir)) {
-            fs.mkdirSync(uploadDir, { recursive: true });
+        if (!fs.existsSync(UPLOAD_DIR)) {
+            fs.mkdirSync(UPLOAD_DIR, { recursive: true });
         }
-        cb(null, uploadDir);
+        cb(null, UPLOAD_DIR);
     },
     filename: function (req, file, cb) {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        const safeFilename = file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
-        cb(null, uniqueSuffix + '-' + safeFilename);
+        // Nombre aleatorio: no se usa el nombre original del cliente en disco
+        cb(null, `incidencia-${Date.now()}-${crypto.randomBytes(8).toString('hex')}`);
     }
 });
 
+// Solo imágenes. El contenido real se valida por firma en el controlador.
+const EXTENSIONES = /^\.(jpe?g|png|gif|webp)$/;
+const MIMETYPES = /^image\/(jpeg|png|gif|webp)$/;
+
 const fileFilter = (req, file, cb) => {
-    const allowedTypes = /jpeg|jpg|png|gif|bmp|webp|pdf|doc|docx/;
-    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-    const mimetype = allowedTypes.test(file.mimetype);
+    const extname = EXTENSIONES.test(path.extname(file.originalname).toLowerCase());
+    const mimetype = MIMETYPES.test(file.mimetype);
 
     if (extname && mimetype) {
         return cb(null, true);
-    } else {
-        cb(new Error('Tipo de archivo no permitido'));
     }
+    cb(new Error('Solo se permiten imágenes (JPEG, PNG, GIF, WEBP)'));
 };
 
-// Crear middleware de multer
 export const uploadMultiple = multer({
     storage: storage,
-    limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+    limits: { fileSize: 10 * 1024 * 1024, files: 10 }, // 10MB, 10 archivos
     fileFilter: fileFilter
-}).array('fotos', 10); // 'fotos' es el nombre del campo, 10 archivos máximo
+}).array('fotos', 10);
 
-// MIDDLEWARE CORS CORREGIDO - SE EJECUTA ANTES DE MULTER
+// CORS para las rutas de subida (se ejecuta antes de multer)
 export const uploadCorsMiddleware = (req, res, next) => {
-    logger.log('🔧 [UPLOAD CORS FIXED] Iniciando middleware CORS para uploads');
-    logger.log(`🌐 Origen: ${req.headers.origin}`);
-    logger.log(`📤 Ruta: ${req.path}`);
-    logger.log(`🔧 Método: ${req.method}`);
-    
-    // Configurar CORS MANUALMENTE - CRÍTICO
-    const allowedOrigins = [
-        'https://www.infraexpert.cl',
-        'https://infraexpert.cl',
-        'http://infraexpert.cl',
-        'http://localhost:3000',
-        'http://localhost:5173',
-        'https://api.infraexpert.cl'
-    ];
-    
-    const origin = req.headers.origin;
-    
-    // IMPORTANTE: Usar setHeader() no header()
-    if (origin && allowedOrigins.includes(origin)) {
-        res.setHeader('Access-Control-Allow-Origin', origin);
-        logger.log(`✅ [UPLOAD CORS] Origen permitido: ${origin}`);
-    } else if (origin) {
-        logger.log(`⚠️ [UPLOAD CORS] Origen no en lista pero permitiendo: ${origin}`);
-        res.setHeader('Access-Control-Allow-Origin', origin);
-    }
-    
-    res.setHeader('Access-Control-Allow-Credentials', 'true');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 
-        'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Auth-Token, Content-Disposition, x-auth-token'
-    );
-    
-    // Exponer headers para el frontend
-    res.setHeader('Access-Control-Expose-Headers', 
-        'Content-Disposition, Content-Length, X-Filename'
-    );
-    
-    // Manejar preflight requests
+    aplicarCabecerasCors(req, res);
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length, X-Filename');
+
     if (req.method === 'OPTIONS') {
         logger.log('🛫 [UPLOAD CORS] Preflight request, enviando 200 OK');
         return res.status(200).end();
     }
-    
-    logger.log('✅ [UPLOAD CORS] Headers CORS configurados, pasando a multer');
     next();
 };
 
-// Middleware para manejar errors de multer
+// Errores de multer
 export const handleMulterError = (err, req, res, next) => {
     if (err instanceof multer.MulterError) {
         logger.log('❌ [UPLOAD ERROR] Error de Multer:', err.message);
@@ -106,28 +76,8 @@ export const handleMulterError = (err, req, res, next) => {
     next();
 };
 
-// Middleware para preflight requests
+// Preflight
 export const preflightMiddleware = (req, res) => {
-    logger.log('🛫 [PREFLIGHT] Request OPTIONS para:', req.path);
-    
-    const allowedOrigins = [
-        'https://www.infraexpert.cl',
-        'https://infraexpert.cl',
-        'http://infraexpert.cl',
-        'http://localhost:3000',
-        'http://localhost:5173',
-        'https://api.infraexpert.cl'
-    ];
-    
-    const origin = req.headers.origin;
-    
-    if (origin && allowedOrigins.includes(origin)) {
-        res.setHeader('Access-Control-Allow-Origin', origin);
-    }
-    
-    res.setHeader('Access-Control-Allow-Credentials', 'true');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization, x-auth-token');
-    
+    aplicarCabecerasCors(req, res);
     return res.status(200).end();
 };

@@ -24,7 +24,7 @@ export const verificarTokenOpcional = async (req, res, next) => {
   }
   
   try {
-    const decodificado = jwt.verify(token, process.env.JWT_SECRET);
+    const decodificado = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
     
     if (!decodificado) {
       logger.log('❌ [MIDDLEWARE] Token inválido - continuando sin autenticación');
@@ -95,7 +95,7 @@ export const verificarToken = async (req, res, next) => {
   }
   
   try {
-    const decodificado = jwt.verify(token, process.env.JWT_SECRET);
+    const decodificado = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
     const usuario = await Usuario.buscarPorId(decodificado.usuarioId);
     
     if (!usuario) {

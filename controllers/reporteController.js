@@ -306,8 +306,16 @@ switch(reporte.periodo) {
 
         // Configurar respuesta PDF
         res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', 
-            `attachment; filename="reporte_${planta?.nombre || 'planta'}_${reporte.fecha}.pdf"`);
+        // Nombre de archivo seguro para la cabecera: tildes, comillas o saltos
+        // de línea en el nombre de la planta hacían fallar setHeader
+        const fechaReporte = new Date(reporte.fecha);
+        const fechaArchivo = isNaN(fechaReporte) ? 'sin-fecha' : fechaReporte.toISOString().slice(0, 10);
+        const nombreArchivo = `reporte_${planta?.nombre || 'planta'}_${fechaArchivo}.pdf`;
+        const nombreAscii = nombreArchivo
+            .normalize('NFD').replace(/[̀-ͯ]/g, '')
+            .replace(/[^a-zA-Z0-9._-]+/g, '_');
+        res.setHeader('Content-Disposition',
+            `attachment; filename="${nombreAscii}"; filename*=UTF-8''${encodeURIComponent(nombreArchivo)}`);
 
         const doc = new PDFDocument();
         doc.pipe(res);

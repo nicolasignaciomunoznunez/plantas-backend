@@ -2,6 +2,7 @@ import multer from 'multer';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
+import crypto from 'crypto';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,7 +23,7 @@ const storageIncidencias = multer.diskStorage({
     },
     filename: (req, file, cb) => {
         // Generar nombre único
-        const uniqueName = `incidencia-${Date.now()}-${Math.round(Math.random() * 1E9)}${path.extname(file.originalname)}`;
+        const uniqueName = `incidencia-${Date.now()}-${crypto.randomBytes(8).toString('hex')}`;
         cb(null, uniqueName);
     }
 });
@@ -36,16 +37,15 @@ const storageMantenimientos = multer.diskStorage({
     },
     filename: (req, file, cb) => {
         // Generar nombre único
-        const uniqueName = `mantenimiento-${Date.now()}-${Math.round(Math.random() * 1E9)}${path.extname(file.originalname)}`;
+        const uniqueName = `mantenimiento-${Date.now()}-${crypto.randomBytes(8).toString('hex')}`;
         cb(null, uniqueName);
     }
 });
 
-// ✅ Filtrar solo imágenes
+// ✅ Filtrar solo imágenes (el contenido real se valida por firma en el controlador)
 const fileFilter = (req, file, cb) => {
-    const allowedTypes = /jpeg|jpg|png|gif|webp/;
-    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-    const mimetype = allowedTypes.test(file.mimetype);
+    const extname = /^\.(jpe?g|png|gif|webp)$/.test(path.extname(file.originalname).toLowerCase());
+    const mimetype = /^image\/(jpeg|png|gif|webp)$/.test(file.mimetype);
 
     if (mimetype && extname) {
         return cb(null, true);
@@ -106,7 +106,7 @@ export const handleUploadError = (error, req, res, next) => {
         }
     }
     
-    if (error.message.includes('Solo se permiten imágenes')) {
+    if (error?.message?.includes('Solo se permiten imágenes')) {
         return res.status(400).json({
             success: false,
             message: error.message

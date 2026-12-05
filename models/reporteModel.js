@@ -1,5 +1,6 @@
 import { pool } from "../db/connectDB.js";
 import { logger } from "../utils/logger.js";
+import { enteroAcotado } from "../utils/paginacion.js";
 
 export class Reporte {
     constructor(reporte) {
@@ -95,8 +96,8 @@ static async obtenerTodos(limite = 10, pagina = 1, filtros = {}) {
     try {
         logger.log('🔍 [REPORTE MODEL] Parámetros recibidos:', { limite, pagina, filtros });
         
-        const limitNum = Number(limite) || 10;
-        const paginaNum = Number(pagina) || 1;
+        const limitNum = enteroAcotado(limite, 10);
+        const paginaNum = enteroAcotado(pagina, 1, 1, 1000000);
         const offsetNum = (paginaNum - 1) * limitNum;
 
         let whereClause = '';

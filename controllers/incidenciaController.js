@@ -4,6 +4,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import PDFDocument from 'pdfkit';
 import { logger } from "../utils/logger.js";
+import { esImagenValida } from "../utils/archivos.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -382,16 +383,21 @@ export const subirFotos = async (req, res) => {
             });
         }
 
+        // Leer y validar todas las imágenes por su firma antes de guardar nada
+        const imagenes = req.files.map((file) => ({ file, imageBuffer: fs.readFileSync(file.path) }));
+        if (imagenes.some(({ imageBuffer }) => !esImagenValida(imageBuffer))) {
+            return res.status(400).json({
+                success: false,
+                message: "Solo se permiten imágenes (JPEG, PNG, GIF, WEBP)"
+            });
+        }
+
         const fotosSubidas = [];
-        
-        for (const file of req.files) {
-            // ✅ LEER EL ARCHIVO COMO BUFFER
-            const imageBuffer = fs.readFileSync(file.path);
-            
-            // ✅ CORREGIDO: Usar nombres consistentes
+
+        for (const { file, imageBuffer } of imagenes) {
             const fotoData = {
                 tipo,
-                ruta_archivo: `/uploads/incidencias/${file.originalname}`,
+                ruta_archivo: `/uploads/incidencias/${file.filename}`,
                 descripcion: file.originalname,
                 datos_imagen: imageBuffer // ✅ Mismo nombre que en el modelo
             };
@@ -405,9 +411,7 @@ export const subirFotos = async (req, res) => {
 
             const fotoGuardada = await Incidencia.subirFotos(id, [fotoData]);
             fotosSubidas.push(fotoGuardada[0]);
-            
-            // ✅ LIMPIAR ARCHIVO TEMPORAL
-            fs.unlinkSync(file.path);
+            // El temporal lo borra el middleware limpiarArchivosTemporales
         }
 
         res.status(200).json({

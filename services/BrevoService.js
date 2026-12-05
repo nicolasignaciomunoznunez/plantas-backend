@@ -5,6 +5,23 @@ import { logger } from '../utils/logger.js';
 
 dotenv.config();
 
+// Escapa texto del usuario antes de meterlo en HTML (evita inyectar
+// enlaces o HTML en emails enviados con la marca InfraExpert)
+export const escaparHtml = (valor = '') => String(valor ?? '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;');
+
+const escaparContacto = (contactData) => ({
+  ...contactData,
+  name: escaparHtml(contactData.name),
+  email: escaparHtml(contactData.email),
+  phone: escaparHtml(contactData.phone),
+  comment: escaparHtml(contactData.comment)
+});
+
 // Configurar transporte con BREVO
 const createTransporter = () => {
   logger.log('📧 [BREVO] Configurando transporte SMTP');
@@ -14,12 +31,10 @@ const createTransporter = () => {
     port: parseInt(process.env.EMAIL_PORT) || 587,
     secure: false,
     auth: {
-      user: process.env.EMAIL_USER || '950289002@smtp-brevo.com',
+      user: process.env.EMAIL_USER,
       pass: process.env.EMAIL_APP_PASSWORD
-    },
-    tls: {
-      rejectUnauthorized: false
     }
+    // Sin tls.rejectUnauthorized=false: se valida el certificado del SMTP
   });
 };
 
@@ -327,7 +342,7 @@ export class EmailService {
   // Email de verificación
   static async sendVerificationEmail(email, verificationCode, userName = '') {
     const subject = 'Verifica tu email - Infraexpert';
-    const html = EMAIL_TEMPLATES.verification(verificationCode, userName);
+    const html = EMAIL_TEMPLATES.verification(verificationCode, escaparHtml(userName));
     const text = `Tu código de verificación es: ${verificationCode}. Insértalo en la página de verificación.`;
 
     return await this.sendEmail(email, subject, html, text);
@@ -336,7 +351,7 @@ export class EmailService {
   // Email de bienvenida
   static async sendWelcomeEmail(email, userName) {
     const subject = '¡Bienvenido a Infraexpert!';
-    const html = EMAIL_TEMPLATES.welcome(userName);
+    const html = EMAIL_TEMPLATES.welcome(escaparHtml(userName));
     const text = `¡Bienvenido ${userName}! Tu cuenta ha sido verificada exitosamente.`;
 
     return await this.sendEmail(email, subject, html, text);
@@ -346,7 +361,7 @@ export class EmailService {
   static async sendPasswordResetEmail(email, resetToken, userName = '') {
     const resetUrl = `${process.env.CLIENT_URL}/restablecer-contraseña/${resetToken}`;
     const subject = 'Cambia tu contraseña - Infraexpert';
-    const html = EMAIL_TEMPLATES.passwordResetRequest(resetUrl, userName);
+    const html = EMAIL_TEMPLATES.passwordResetRequest(resetUrl, escaparHtml(userName));
     const text = `Para restablecer tu contraseña, visita: ${resetUrl}`;
 
     return await this.sendEmail(email, subject, html, text);
@@ -355,7 +370,7 @@ export class EmailService {
   // Email de confirmación de contraseña restablecida
   static async sendPasswordResetConfirmation(email, userName = '') {
     const subject = 'Contraseña restablecida - Infraexpert';
-    const html = EMAIL_TEMPLATES.passwordResetSuccess(userName);
+    const html = EMAIL_TEMPLATES.passwordResetSuccess(escaparHtml(userName));
     const text = 'Tu contraseña ha sido restablecida exitosamente.';
 
     return await this.sendEmail(email, subject, html, text);
@@ -365,7 +380,7 @@ export class EmailService {
   static async sendContactFormEmail(contactData) {
     try {
       const subject = `📩 Nuevo contacto: ${contactData.name}`;
-      const html = EMAIL_TEMPLATES.contactForm(contactData);
+      const html = EMAIL_TEMPLATES.contactForm(escaparContacto(contactData));
       
       const text = `
 NUEVO MENSAJE DE CONTACTO - INFRAEXPERT
@@ -409,7 +424,7 @@ del sitio web de InfraExpert.
   static async sendContactConfirmationEmail(contactData) {
     try {
       const subject = '✅ Confirmación: Hemos recibido tu mensaje - InfraExpert';
-      const html = EMAIL_TEMPLATES.contactConfirmation(contactData);
+      const html = EMAIL_TEMPLATES.contactConfirmation(escaparContacto(contactData));
       
       const text = `
 CONFIRMACIÓN DE MENSAJE RECIBIDO - INFRAEXPERT

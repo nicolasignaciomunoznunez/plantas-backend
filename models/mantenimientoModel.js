@@ -1,5 +1,6 @@
 import { pool } from "../db/connectDB.js";
 import { logger } from "../utils/logger.js";
+import { enteroAcotado } from "../utils/paginacion.js";
 
 export class Mantenimiento {
     constructor(mantenimiento) {
@@ -203,8 +204,8 @@ static async obtenerTodos({ limite = 50, offset = 0, filtros = {} } = {}) {
     try {
         logger.log('🔍 [MANTENIMIENTO MODEL] Versión CON filtros:', { filtros });
         
-        const limitNum = parseInt(limite) || 50;
-        const offsetNum = parseInt(offset) || 0;
+        const limitNum = enteroAcotado(limite, 50);
+        const offsetNum = enteroAcotado(offset, 0, 0, 100000000);
 
         let whereClause = 'WHERE 1=1';
         const parametros = [];
@@ -353,7 +354,7 @@ static async obtenerPendientesProximos(limite = 10, filtros = {}) {
     try {
         logger.log('🔧 [MANTENIMIENTO MODEL] Obteniendo pendientes próximos - Filtros:', filtros);
         
-        const limiteNum = Number(limite) || 10;
+        const limiteNum = enteroAcotado(limite, 10);
         
         let whereClause = `WHERE m.estado = 'pendiente' AND m.fechaProgramada >= CURDATE()`;
         const parametros = [];

@@ -1,5 +1,6 @@
 import { pool } from "../db/connectDB.js";
 import { logger } from "../utils/logger.js";
+import { enteroAcotado } from "../utils/paginacion.js";
 
 export class Planta {
     constructor(planta) {
@@ -49,8 +50,8 @@ export class Planta {
 
     static async obtenerTodas(limite = 10, pagina = 1, filtros = {}) {
     try {
-        const limiteNum = Number(limite);
-        const paginaNum = Number(pagina);
+        const limiteNum = enteroAcotado(limite, 50);
+        const paginaNum = enteroAcotado(pagina, 1, 1, 1000000);
         
         if (isNaN(limiteNum) || isNaN(paginaNum) || limiteNum < 1 || paginaNum < 1) {
             throw new Error('Parámetros de paginación inválidos');

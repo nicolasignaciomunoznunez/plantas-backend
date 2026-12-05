@@ -1,5 +1,6 @@
 import { pool } from "../db/connectDB.js";
 import { logger } from "../utils/logger.js";
+import { enteroAcotado } from "../utils/paginacion.js";
 
 export class Incidencia {
     constructor(incidencia) {
@@ -67,8 +68,8 @@ export class Incidencia {
    // Obtener todas las incidencias - ALTERNATIVA MÁS SEGURA
 static async obtenerTodas(limite = 10, pagina = 1, filtros = {}) {
     try {
-        const limiteNum = Number(limite);
-        const paginaNum = Number(pagina);
+        const limiteNum = enteroAcotado(limite, 50);
+        const paginaNum = enteroAcotado(pagina, 1, 1, 1000000);
         
         if (isNaN(limiteNum) || isNaN(paginaNum) || limiteNum < 1 || paginaNum < 1) {
             throw new Error('Parámetros de paginación inválidos');
@@ -304,7 +305,7 @@ static async obtenerRecientes(limite = 10, filtros = {}) {
     try {
         logger.log('🔄 [INCIDENCIA MODEL] Obteniendo incidencias recientes - Filtros:', filtros);
         
-        const limiteNum = Number(limite) || 10;
+        const limiteNum = enteroAcotado(limite, 10);
         
         let whereClause = '';
         const parametros = [];
