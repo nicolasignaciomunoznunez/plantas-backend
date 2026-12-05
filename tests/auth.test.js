@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import request from "supertest";
 import jwt from "jsonwebtoken";
 import { bandeja, ultimoCodigo, ultimoTokenReset } from "./helpers/correo.js";
+import EmailService from "../services/BrevoService.js";
 import { prepararBD, cerrarBD, crearUsuario, consultar, PASSWORD } from "./helpers/bd.js";
 import app from "../app.js";
 
@@ -137,6 +138,71 @@ describe("Verificación OTP", () => {
     const inexistente = await request(app).post("/api/auth/reenviar-codigo").send({ email: "nadie@pruebas.test" });
     assert.equal(inexistente.status, 200);
     assert.equal(inexistente.body.message, r1.body.message);
+  });
+});
+
+// Hace fallar los próximos envíos del código de verificación (como un SMTP mal configurado)
+const conEnvioFallido = async (fn) => {
+  const original = EmailService.sendVerificationEmail;
+  EmailService.sendVerificationEmail = async () => ({ success: false, error: "SMTP caído (prueba)" });
+  try {
+    return await fn();
+  } finally {
+    EmailService.sendVerificationEmail = original;
+  }
+};
+
+describe("Envío fallido del código de verificación", () => {
+  it("si el email del registro falla, se puede pedir otro código de inmediato", async () => {
+    const email = "fallo-registro@pruebas.test";
+    const res = await conEnvioFallido(() => registrar({ email, password: "ClaveSegura1", nombre: "Fallo" }));
+    assert.equal(res.status, 201);
+    assert.equal(res.body.emailEnviado, false);
+
+    // El código que nunca llegó queda anulado
+    const [fila] = await consultar("SELECT verificationToken FROM users WHERE email = ?", [email]);
+    assert.equal(fila.verificationToken, null);
+
+    const reenvio = await request(app).post("/api/auth/reenviar-codigo").send({ email });
+    assert.equal(reenvio.status, 200);
+    const codigo = ultimoCodigo(email);
+    assert.match(codigo, /^\d{6}$/);
+
+    const verif = await request(app).post("/api/auth/verificar-email").send({ email, code: codigo });
+    assert.equal(verif.status, 200);
+  });
+
+  it("si falla un reenvío, se puede reintentar sin esperar los 60 s", async () => {
+    const email = "fallo-reenvio@pruebas.test";
+    await registrar({ email, password: "ClaveSegura1", nombre: "FalloReenvio" });
+    await consultar("UPDATE users SET verificationTokenExpiresAt = DATE_SUB(verificationTokenExpiresAt, INTERVAL 2 MINUTE) WHERE email = ?", [email]);
+
+    const fallido = await conEnvioFallido(() => request(app).post("/api/auth/reenviar-codigo").send({ email }));
+    assert.equal(fallido.status, 200);
+
+    const enviadosAntes = bandeja.length;
+    const reintento = await request(app).post("/api/auth/reenviar-codigo").send({ email });
+    assert.equal(reintento.status, 200);
+    assert.equal(bandeja.length, enviadosAntes + 1);
+
+    const verif = await request(app).post("/api/auth/verificar-email").send({ email, code: ultimoCodigo(email) });
+    assert.equal(verif.status, 200);
+  });
+
+  it("registrarse otra vez con un email sin verificar avisa sin cambiar la contraseña", async () => {
+    const email = "registro-doble@pruebas.test";
+    await registrar({ email, password: "ClaveSegura1", nombre: "Doble" });
+    const [antes] = await consultar("SELECT password_hash FROM users WHERE email = ?", [email]);
+
+    const enviadosAntes = bandeja.length;
+    const otra = await registrar({ email, password: "OtraClave123", nombre: "Intruso" });
+    assert.equal(otra.status, 400);
+    assert.equal(otra.body.code, "EMAIL_NO_VERIFICADO");
+    assert.equal(bandeja.length, enviadosAntes);
+
+    const [despues] = await consultar("SELECT password_hash, nombre FROM users WHERE email = ?", [email]);
+    assert.equal(despues.password_hash, antes.password_hash);
+    assert.equal(despues.nombre, "Doble");
   });
 });
 

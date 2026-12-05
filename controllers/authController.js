@@ -67,6 +67,15 @@ export const registrar = async (req, res) => {
     const usuarioYaExiste = await Usuario.buscarPorEmail(email);
 
     if (usuarioYaExiste) {
+      // Cuenta sin verificar (p. ej. el email del código no llegó): no se toca la
+      // contraseña; el frontend ofrece pedir un código nuevo con /reenviar-codigo.
+      if (!usuarioYaExiste.isVerified) {
+        return res.status(400).json({
+          success: false,
+          code: "EMAIL_NO_VERIFICADO",
+          message: "Ya existe una cuenta pendiente de verificación con este email. Solicita un nuevo código."
+        });
+      }
       return res.status(400).json({ success: false, message: "El usuario ya existe" });
     }
 
@@ -96,11 +105,14 @@ export const registrar = async (req, res) => {
 
     if (!emailResult.success) {
       console.warn('⚠️ Usuario creado pero email no enviado:', emailResult.error);
+      // El código nunca llegó: se anula para que /reenviar-codigo funcione de inmediato
+      await Usuario.anularTokenVerificacion(nuevoUsuario.id);
     }
 
     res.status(201).json({
       success: true,
       message: "Usuario creado correctamente" + (emailResult.success ? "" : " (pero email no enviado)"),
+      emailEnviado: Boolean(emailResult.success),
       usuario: {
         id: nuevoUsuario.id,
         email: nuevoUsuario.email,
@@ -208,6 +220,8 @@ export const reenviarCodigoVerificacion = async (req, res) => {
       const emailResult = await EmailService.sendVerificationEmail(usuario.email, codigo, usuario.nombre);
       if (!emailResult.success) {
         console.warn('⚠️ No se pudo reenviar el código de verificación:', emailResult.error);
+        // El envío fallido no cuenta para el tiempo mínimo entre reenvíos: se puede reintentar ya
+        await Usuario.anularTokenVerificacion(usuario.id);
       }
     }
 

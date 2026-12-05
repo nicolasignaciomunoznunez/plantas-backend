@@ -125,6 +125,24 @@ export class Usuario {
         }
     }
 
+    // Anula el código pendiente (p. ej. si el email no se pudo enviar): así el usuario
+    // puede pedir otro de inmediato sin esperar el tiempo mínimo entre reenvíos.
+    static async anularTokenVerificacion(id) {
+        try {
+            await pool.execute(
+                `UPDATE users
+                 SET verificationToken = NULL,
+                     verificationTokenExpiresAt = NULL,
+                     verificationAttempts = 0,
+                     updatedAt = CURRENT_TIMESTAMP
+                 WHERE id = ? AND isVerified = FALSE`,
+                [id]
+            );
+        } catch (error) {
+            throw new Error(`Error al anular token de verificación: ${error.message}`);
+        }
+    }
+
     // Buscar usuario por token de restablecimiento (recibe el hash SHA-256 del token)
     static async buscarPorTokenRestablecimiento(tokenHash) {
         try {
