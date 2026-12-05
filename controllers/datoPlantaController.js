@@ -1,4 +1,7 @@
 import { DatoPlanta } from "../models/datoPlantaModel.js";
+
+const SENSORES = ['nivelLocal', 'presion', 'turbidez', 'cloro', 'energia'];
+const esFechaValida = (valor) => !isNaN(new Date(valor).getTime());
 import { logger } from "../utils/logger.js";
 
 export const crearDato = async (req, res) => {
@@ -12,13 +15,38 @@ export const crearDato = async (req, res) => {
             });
         }
 
+        // Sensores: número o ausente (null). Al menos uno debe venir.
+        const lecturas = {};
+        for (const [sensor, valor] of Object.entries({ nivelLocal, presion, turbidez, cloro, energia })) {
+            if (valor === undefined || valor === null || valor === '') {
+                lecturas[sensor] = null;
+                continue;
+            }
+            const numero = Number(valor);
+            if (typeof valor === 'boolean' || !Number.isFinite(numero)) {
+                return res.status(400).json({
+                    success: false,
+                    message: `${sensor} debe ser un número`
+                });
+            }
+            lecturas[sensor] = numero;
+        }
+        if (SENSORES.every((s) => lecturas[s] === null)) {
+            return res.status(400).json({
+                success: false,
+                message: `Indica al menos un sensor: ${SENSORES.join(', ')}`
+            });
+        }
+        if (timestamp && !esFechaValida(timestamp)) {
+            return res.status(400).json({
+                success: false,
+                message: "timestamp inválido"
+            });
+        }
+
         const nuevoDato = await DatoPlanta.crear({
             plantId,
-            nivelLocal,
-            presion,
-            turbidez,
-            cloro,
-            energia,
+            ...lecturas,
             timestamp
         });
 
@@ -83,6 +111,12 @@ export const obtenerDatosRangoFechas = async (req, res) => {
             return res.status(400).json({
                 success: false,
                 message: "fechaInicio y fechaFin son requeridos"
+            });
+        }
+        if (!esFechaValida(fechaInicio) || !esFechaValida(fechaFin)) {
+            return res.status(400).json({
+                success: false,
+                message: "fechaInicio y fechaFin deben ser fechas válidas (AAAA-MM-DD)"
             });
         }
 
