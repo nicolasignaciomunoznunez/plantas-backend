@@ -124,7 +124,7 @@ Las **fotos se guardan como BLOB en la BD** (`datos_imagen`): multer escribe el 
 - El usuario autenticado está en `req.usuarioId` y `req.usuario`; el filtro de plantas en `req.filtrosPlanta.plantaIds`.
 - Validaciones manuales en el controlador (sin librerías de validación).
 - Logging abundante con emojis (`✅`, `❌`, `🔍`…). Es el estilo del proyecto.
-- **Logs informativos: usar `logger.log/info/debug`** de `utils/logger.js` (`import { logger } from "../utils/logger.js"`), nunca `console.log`: no imprimen nada con `NODE_ENV=production`. `console.error` y `console.warn` se usan directo para errores reales y siempre se ven. Excepciones: `db/seed.js` (script CLI) y `services/BrevoService.js` (aún con `console.log`).
+- **Logs informativos: usar `logger.log/info/debug`** de `utils/logger.js` (`import { logger } from "../utils/logger.js"`), nunca `console.log`: no imprimen nada con `NODE_ENV=production`. `console.error` y `console.warn` se usan directo para errores reales y siempre se ven. Excepción: `db/seed.js` (script CLI).
 
 ### Rutas (`routes/*Routes.js`)
 - `const router = express.Router(); router.use(verificarToken); … export default router;`
@@ -182,11 +182,10 @@ La lista `allowedOrigins` está **duplicada** en `index.js`, `middlewares/corsUp
 Detectados durante el análisis; corregirlos solo si se pide.
 
 1. **`.env` quedó en el historial de git.** El `.gitignore` estaba en UTF-16 y git no lo aplicaba; se reescribió en UTF-8 (2026-12-05) y `.env`/`node_modules/` ya no se versionan, pero el `.env` sigue en commits antiguos que ya están en GitHub. Rotar los secretos (JWT_SECRET, contraseña MySQL, clave SMTP de Brevo).
-2. **`verificarTokenOpcional` revisa `usuario.estaVerificado`**, pero el modelo `Usuario` expone `isVerified`. Resultado: `GET /api/auth/verificar-autenticacion` siempre responde "No autenticado" aunque el token sea válido.
-3. `schema.sql` usa el nombre `infraexpert_db` en vez de `infraexpertdb`.
-4. `corsUpload.js` guarda en la ruta relativa `uploads/incidencias/` (depende del directorio desde donde se lance node), mientras que `upload.js` usa una ruta absoluta.
-5. `seed.js` tiene la contraseña del superadmin en el código y la imprime por consola: cambiarla tras el primer login.
-6. `@sendgrid/mail` es una dependencia sin uso.
+2. `schema.sql` usa el nombre `infraexpert_db` en vez de `infraexpertdb`.
+3. `corsUpload.js` guarda en la ruta relativa `uploads/incidencias/` (depende del directorio desde donde se lance node), mientras que `upload.js` usa una ruta absoluta.
+4. `seed.js` tiene la contraseña del superadmin en el código y la imprime por consola: cambiarla tras el primer login.
+5. `@sendgrid/mail` es una dependencia sin uso.
 
 ## Al hacer cambios
 
