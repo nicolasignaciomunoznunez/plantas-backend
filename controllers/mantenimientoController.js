@@ -1,4 +1,5 @@
 import { Mantenimiento } from "../models/mantenimientoModel.js";
+import { Usuario } from "../models/usuarioModel.js";
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
@@ -288,6 +289,25 @@ export const actualizarMantenimiento = async (req, res) => {
             ) && 'Formato de fecha inválido');
         if (errorDatos) {
             return res.status(400).json({ success: false, message: errorDatos });
+        }
+
+        // userId es el responsable: debe ser un técnico o admin con acceso a la planta del mantenimiento
+        if (datosActualizados.userId !== undefined) {
+            const responsableId = Number(datosActualizados.userId);
+            const responsable = Number.isInteger(responsableId) && responsableId > 0
+                ? await Usuario.buscarPorId(responsableId)
+                : null;
+            const mantenimiento = await Mantenimiento.buscarPorId(id);
+            const valido = responsable &&
+                ['tecnico', 'admin', 'superadmin'].includes(responsable.rol) &&
+                await Usuario.tieneAccesoAPlanta(responsable.id, mantenimiento.plantId);
+            if (!valido) {
+                return res.status(400).json({
+                    success: false,
+                    message: "El responsable debe ser un técnico o admin asignado a la planta del mantenimiento"
+                });
+            }
+            datosActualizados.userId = responsableId;
         }
 
         const mantenimientoActualizado = await Mantenimiento.actualizar(id, datosActualizados);
