@@ -47,13 +47,17 @@ const limitadorCodigos = crearLimitador(10, 'Demasiados intentos. Espera 15 minu
 const limitadorLogin = crearLimitador(10, 'Demasiados intentos de inicio de sesión. Espera 15 minutos.', { skipSuccessfulRequests: true });
 const limitadorRegistro = crearLimitador(5, 'Demasiados registros desde esta IP. Espera 15 minutos.');
 
+// Express compara la ruta con la URL tal como llega, y los navegadores/axios
+// codifican la "ñ" (contrase%C3%B1a): se registra cada ruta con ñ en ambas formas.
+const conEnie = (ruta) => [ruta, encodeURI(ruta)];
+
 // ==================== RUTAS PÚBLICAS ====================
 router.post("/registrar", limitadorRegistro, registrar);
 router.post("/verificar-email", limitadorCodigos, verificarEmail);
 router.post("/reenviar-codigo", limitadorCodigos, reenviarCodigoVerificacion);
 router.post("/iniciar-sesion", limitadorLogin, iniciarSesion);
-router.post("/olvide-contraseña", limitadorCodigos, olvideContraseña);
-router.post("/restablecer-contraseña/:token", limitadorCodigos, restablecerContraseña);
+router.post(conEnie("/olvide-contraseña"), limitadorCodigos, olvideContraseña);
+router.post(conEnie("/restablecer-contraseña/:token"), limitadorCodigos, restablecerContraseña);
 
 // ==================== RUTAS PROTEGIDAS ====================
 router.get("/verificar-autenticacion", verificarTokenOpcional, verificarAutenticacion);
