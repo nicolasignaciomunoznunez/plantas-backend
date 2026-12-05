@@ -496,7 +496,8 @@ export const completarIncidencia = async (req, res) => {
 
         const datosCompletar = {
             resumenTrabajo,
-            materiales
+            materiales,
+            tecnicoId: req.usuarioId
         };
 
         logger.log('🔄 [CONTROLLER] Completando incidencia:', { id, datosCompletar });

@@ -252,6 +252,10 @@ static async obtenerTodos(limite = 50, pagina = 1, rol = null) {
 
             return resultado.affectedRows > 0;
         } catch (error) {
+            // FK con ON DELETE RESTRICT: el usuario tiene incidencias, mantenimientos o reportes
+            if (error.code === 'ER_ROW_IS_REFERENCED_2' || error.errno === 1451) {
+                throw new Error('No se puede eliminar el usuario porque tiene incidencias, mantenimientos o reportes asociados');
+            }
             throw new Error(`Error al eliminar usuario: ${error.message}`);
         }
     }
@@ -297,9 +301,10 @@ static async obtenerTodos(limite = 50, pagina = 1, rol = null) {
     static async obtenerPlantasAsignadas(usuarioId) {
         try {
             const [plantas] = await pool.execute(
-                `SELECT p.*, up.tipo_usuario 
+                `SELECT p.*, u.rol AS tipo_usuario 
                  FROM usuario_plantas up 
-                 JOIN plantas p ON up.planta_id = p.id 
+                 JOIN plants p ON up.planta_id = p.id 
+                 JOIN users u ON up.usuario_id = u.id 
                  WHERE up.usuario_id = ?`,
                 [usuarioId]
             );
@@ -323,27 +328,14 @@ static async obtenerTodos(limite = 50, pagina = 1, rol = null) {
     }
 
     // ✅ Asignar planta a usuario
-    static async asignarPlanta(usuarioId, plantaId, tipoUsuario = 'tecnico') {
+    // El tipo (técnico/cliente) ya no se guarda en usuario_plantas: se deriva de users.rol.
+    // Se mantiene el parámetro tipoUsuario solo por compatibilidad con llamadas antiguas.
+    static async asignarPlanta(usuarioId, plantaId, tipoUsuario = null) {
         try {
-            // Verificar si ya existe la asignación
-            const [existe] = await pool.execute(
-                `SELECT id FROM usuario_plantas WHERE usuario_id = ? AND planta_id = ?`,
+            await pool.execute(
+                `INSERT IGNORE INTO usuario_plantas (usuario_id, planta_id) VALUES (?, ?)`,
                 [usuarioId, plantaId]
             );
-
-            if (existe.length > 0) {
-                // Actualizar asignación existente
-                await pool.execute(
-                    `UPDATE usuario_plantas SET tipo_usuario = ? WHERE usuario_id = ? AND planta_id = ?`,
-                    [tipoUsuario, usuarioId, plantaId]
-                );
-            } else {
-                // Crear nueva asignación
-                await pool.execute(
-                    `INSERT INTO usuario_plantas (usuario_id, planta_id, tipo_usuario) VALUES (?, ?, ?)`,
-                    [usuarioId, plantaId, tipoUsuario]
-                );
-            }
 
             return true;
         } catch (error) {
@@ -389,7 +381,7 @@ static async obtenerTodos(limite = 50, pagina = 1, rol = null) {
     static async obtenerUsuariosPorPlanta(plantaId) {
         try {
             const [usuarios] = await pool.execute(
-                `SELECT u.id, u.nombre, u.email, u.rol, up.tipo_usuario 
+                `SELECT u.id, u.nombre, u.email, u.rol, u.rol AS tipo_usuario 
                  FROM usuario_plantas up 
                  JOIN users u ON up.usuario_id = u.id 
                  WHERE up.planta_id = ?`,

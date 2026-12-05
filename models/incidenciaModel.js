@@ -16,8 +16,7 @@ export class Incidencia {
         this.plantaNombre = incidencia.plantaNombre;
         this.usuarioNombre = incidencia.usuarioNombre;
         this.resumenTrabajo = incidencia.resumenTrabajo;
-        this.fechaCompletado = incidencia.fechaCompletado;
-        this.tecnicoCompletoId = incidencia.tecnicoCompletoId;
+        this.tecnicoCompletoId = incidencia.tecnico_completo_id ?? incidencia.tecnicoCompletoId ?? null;
         this.fotos = incidencia.fotos || [];
         this.materiales = incidencia.materiales || [];
     }
@@ -557,7 +556,7 @@ static async buscarCompletaPorId(id) {
     // ✅ NUEVO: Completar incidencia con resumen
 static async completarIncidencia(id, datosCompletar) {
     try {
-        const { resumenTrabajo, materiales = [] } = datosCompletar;
+        const { resumenTrabajo, materiales = [], tecnicoId = null } = datosCompletar;
         
         logger.log('🔄 [MODEL] Completando incidencia:', { id, datosCompletar });
    
@@ -565,9 +564,10 @@ static async completarIncidencia(id, datosCompletar) {
             `UPDATE incidencias 
              SET estado = 'resuelto', 
                  fechaResolucion = NOW(),
-                 resumenTrabajo = ?
+                 resumenTrabajo = ?,
+                 tecnico_completo_id = ?
              WHERE id = ?`,
-            [resumenTrabajo, id]
+            [resumenTrabajo, tecnicoId, id]
         );
 
         logger.log('✅ [MODEL] Incidencia actualizada:', result.affectedRows);

@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS usuario_plantas (
   id           INT AUTO_INCREMENT PRIMARY KEY,
   usuario_id   INT NOT NULL,
   planta_id    INT NOT NULL,
-  tipo_usuario ENUM('tecnico','cliente') NOT NULL,
+  -- El tipo (tecnico/cliente) se deriva de users.rol: no se duplica aquí
   UNIQUE KEY uq_usuario_planta (usuario_id, planta_id),
   FOREIGN KEY (usuario_id) REFERENCES users(id)   ON DELETE CASCADE,
   FOREIGN KEY (planta_id)  REFERENCES plants(id)  ON DELETE CASCADE
@@ -63,10 +63,10 @@ CREATE TABLE IF NOT EXISTS incidencias (
   fechaReporte        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   fechaResolucion     DATETIME NULL,
   resumenTrabajo      TEXT NULL,
-  fechaCompletado     DATETIME NULL,
   tecnico_completo_id INT NULL,
+  INDEX idx_incidencias_planta_estado_fecha (plantId, estado, fechaReporte),
   FOREIGN KEY (plantId) REFERENCES plants(id) ON DELETE CASCADE,
-  FOREIGN KEY (userId)  REFERENCES users(id)  ON DELETE CASCADE,
+  FOREIGN KEY (userId)  REFERENCES users(id)  ON DELETE RESTRICT,
   FOREIGN KEY (tecnico_completo_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -110,8 +110,9 @@ CREATE TABLE IF NOT EXISTS mantenimientos (
   fechaProgramada DATETIME NOT NULL,
   fechaRealizada  DATETIME NULL,
   estado          ENUM('pendiente','en_progreso','completado') NOT NULL DEFAULT 'pendiente',
+  INDEX idx_mantenimientos_estado_fecha (estado, fechaProgramada),
   FOREIGN KEY (plantId) REFERENCES plants(id) ON DELETE CASCADE,
-  FOREIGN KEY (userId)  REFERENCES users(id)  ON DELETE CASCADE
+  FOREIGN KEY (userId)  REFERENCES users(id)  ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ==========================================
@@ -168,7 +169,26 @@ CREATE TABLE IF NOT EXISTS plant_data (
   timestamp  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   createdAt  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updatedAt  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_plant_data_planta_timestamp (plantId, timestamp),
   FOREIGN KEY (plantId) REFERENCES plants(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ==========================================
+-- TABLA: reportes
+-- ==========================================
+CREATE TABLE IF NOT EXISTS reportes (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  plantId     INT NOT NULL,
+  generadoPor INT NOT NULL,
+  fecha       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  tipo        ENUM('general','incidencias','mantenimiento','rendimiento','calidad') NOT NULL DEFAULT 'general',
+  periodo     ENUM('diario','semanal','mensual','trimestral','anual') NOT NULL DEFAULT 'mensual',
+  titulo      VARCHAR(500) NOT NULL DEFAULT '',
+  descripcion TEXT NULL,
+  rutaArchivo VARCHAR(1000) NULL,
+  createdAt   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (plantId)     REFERENCES plants(id) ON DELETE CASCADE,
+  FOREIGN KEY (generadoPor) REFERENCES users(id)  ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ==========================================

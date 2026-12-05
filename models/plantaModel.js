@@ -101,7 +101,8 @@ export class Planta {
                 `SELECT p.* 
                  FROM plants p
                  INNER JOIN usuario_plantas up ON p.id = up.planta_id
-                 WHERE up.usuario_id = ? AND up.tipo_usuario = 'cliente'
+                 INNER JOIN users u ON u.id = up.usuario_id
+                 WHERE up.usuario_id = ? AND u.rol = 'cliente'
                  ORDER BY p.nombre`,
                 [clienteId]
             );
@@ -167,7 +168,8 @@ export class Planta {
                 `SELECT p.*
                  FROM plants p 
                  INNER JOIN usuario_plantas up ON p.id = up.planta_id
-                 WHERE up.usuario_id = ? AND up.tipo_usuario = 'tecnico'
+                 INNER JOIN users u ON u.id = up.usuario_id
+                 WHERE up.usuario_id = ? AND u.rol = 'tecnico'
                  ORDER BY p.nombre`,
                 [tecnicoId]
             );
@@ -183,15 +185,17 @@ export class Planta {
         try {
             // Eliminar técnicos existentes para esta planta
             await pool.execute(
-                `DELETE FROM usuario_plantas WHERE planta_id = ? AND tipo_usuario = 'tecnico'`,
+                `DELETE up FROM usuario_plantas up
+                 INNER JOIN users u ON u.id = up.usuario_id
+                 WHERE up.planta_id = ? AND u.rol = 'tecnico'`,
                 [plantaId]
             );
 
             // Insertar nuevos técnicos
             for (const tecnicoId of tecnicosIds) {
                 await pool.execute(
-                    `INSERT INTO usuario_plantas (usuario_id, planta_id, tipo_usuario) 
-                     VALUES (?, ?, 'tecnico')`,
+                    `INSERT IGNORE INTO usuario_plantas (usuario_id, planta_id) 
+                     VALUES (?, ?)`,
                     [tecnicoId, plantaId]
                 );
             }
@@ -208,7 +212,7 @@ export class Planta {
                 `SELECT u.id, u.nombre, u.email, u.rol 
                  FROM users u
                  INNER JOIN usuario_plantas up ON u.id = up.usuario_id
-                 WHERE up.planta_id = ? AND up.tipo_usuario = 'tecnico'`,
+                 WHERE up.planta_id = ? AND u.rol = 'tecnico'`,
                 [plantaId]
             );
             return tecnicos;
@@ -222,15 +226,17 @@ export class Planta {
         try {
             // Eliminar clientes existentes para esta planta
             await pool.execute(
-                `DELETE FROM usuario_plantas WHERE planta_id = ? AND tipo_usuario = 'cliente'`,
+                `DELETE up FROM usuario_plantas up
+                 INNER JOIN users u ON u.id = up.usuario_id
+                 WHERE up.planta_id = ? AND u.rol = 'cliente'`,
                 [plantaId]
             );
 
             // Insertar nuevos clientes
             for (const clienteId of clientesIds) {
                 await pool.execute(
-                    `INSERT INTO usuario_plantas (usuario_id, planta_id, tipo_usuario) 
-                     VALUES (?, ?, 'cliente')`,
+                    `INSERT IGNORE INTO usuario_plantas (usuario_id, planta_id) 
+                     VALUES (?, ?)`,
                     [clienteId, plantaId]
                 );
             }
@@ -247,7 +253,7 @@ export class Planta {
                 `SELECT u.id, u.nombre, u.email, u.rol 
                  FROM users u
                  INNER JOIN usuario_plantas up ON u.id = up.usuario_id
-                 WHERE up.planta_id = ? AND up.tipo_usuario = 'cliente'`,
+                 WHERE up.planta_id = ? AND u.rol = 'cliente'`,
                 [plantaId]
             );
             return clientes;

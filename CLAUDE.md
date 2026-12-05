@@ -92,18 +92,20 @@ Tablas (InnoDB, utf8mb4). Las columnas mezclan camelCase y snake_case: **respeta
 |---|---|---|
 | `users` | `nombre`, `email` (único), `password_hash`, `rol` ENUM(superadmin, admin, tecnico, cliente), `isVerified`, `verificationToken` (6 dígitos), `verificationTokenExpiresAt`, `resetToken`, `resetTokenExpiresAt`, `lastLogin`, `createdAt`, `updatedAt` | |
 | `plants` | `nombre`, `ubicacion` | |
-| `usuario_plantas` | `usuario_id`, `planta_id`, `tipo_usuario` ENUM(tecnico, cliente); único (usuario_id, planta_id) | N:M users↔plants |
-| `plant_data` | `plantId`, `nivelLocal`, `presion`, `turbidez`, `cloro`, `energia`, `timestamp` | → plants |
-| `incidencias` | `plantId`, `userId`, `titulo`, `descripcion`, `estado` ENUM(pendiente, en_progreso, resuelto), `fechaReporte`, `fechaResolucion`, `resumenTrabajo`, `fechaCompletado`, `tecnico_completo_id` | → plants, users |
+| `usuario_plantas` | `usuario_id`, `planta_id`; único (usuario_id, planta_id). **Sin `tipo_usuario`**: técnico/cliente se deriva de `users.rol` con JOIN (los modelos devuelven `u.rol AS tipo_usuario` por compatibilidad) | N:M users↔plants |
+| `plant_data` | `plantId`, `nivelLocal`, `presion`, `turbidez`, `cloro`, `energia`, `timestamp`; índice (plantId, timestamp) | → plants |
+| `incidencias` | `plantId`, `userId`, `titulo`, `descripcion`, `estado` ENUM(pendiente, en_progreso, resuelto), `fechaReporte`, `fechaResolucion`, `resumenTrabajo`, `tecnico_completo_id` (lo graba `completarIncidencia` con `req.usuarioId`); índice (plantId, estado, fechaReporte) | → plants, users |
 | `incidencia_fotos` | `incidencia_id`, `tipo` ENUM(antes, despues), `ruta_archivo`, `descripcion`, `datos_imagen` LONGBLOB | → incidencias |
 | `incidencia_materiales` | `incidencia_id`, `material_nombre`, `cantidad`, `unidad`, `costo` | → incidencias |
-| `mantenimientos` | `plantId`, `userId`, `tipo` ENUM(preventivo, correctivo), `descripcion`, `fechaProgramada`, `fechaRealizada`, `estado` ENUM(pendiente, en_progreso, completado) | → plants, users |
+| `mantenimientos` | `plantId`, `userId`, `tipo` ENUM(preventivo, correctivo), `descripcion`, `fechaProgramada`, `fechaRealizada`, `estado` ENUM(pendiente, en_progreso, completado); índice (estado, fechaProgramada) | → plants, users |
 | `mantenimiento_checklist` | `mantenimientoId`, `item`, `completado`, `observaciones` | → mantenimientos |
 | `mantenimiento_fotos` | `mantenimiento_id`, `tipo`, `ruta_archivo`, `descripcion`, `datos_imagen` | → mantenimientos |
 | `mantenimiento_materiales` | `mantenimiento_id`, `material_nombre`, `cantidad`, `unidad`, `costo` | → mantenimientos |
 | `reportes` | `plantId`, `generadoPor`, `fecha`, `tipo` ENUM(general, incidencias, mantenimiento, rendimiento, calidad), `periodo` ENUM(diario…anual), `titulo`, `descripcion`, `rutaArchivo` | → plants, users |
 
-Todas las FK hijas usan `ON DELETE CASCADE` (salvo `tecnico_completo_id`: `SET NULL`).
+FK hacia `plants` y de tablas hijas (fotos, materiales, checklist, `usuario_plantas`): `ON DELETE CASCADE`. FK hacia `users` que guardan historial (`incidencias.userId`, `mantenimientos.userId`, `reportes.generadoPor`): `ON DELETE RESTRICT`, para que borrar un usuario no borre su historial; `Usuario.eliminar` devuelve un mensaje claro si falla por eso. `tecnico_completo_id`: `SET NULL`.
+
+**Migraciones:** `schema.sql` describe la BD desde cero. Los cambios sobre una BD existente van en `db/migraciones/AAAA-MM-DD_descripcion.sql` (ejecutar a mano, con backup previo). `2026-12-05_normalizacion.sql`: RESTRICT en FK a users, elimina `usuario_plantas.tipo_usuario` (deja copia en `usuario_plantas_backup_20261205`) e `incidencias.fechaCompletado`, y añade los índices anteriores. Debe desplegarse junto con el código que ya no usa esas columnas.
 
 Las **fotos se guardan como BLOB en la BD** (`datos_imagen`): multer escribe el archivo temporal, el controlador lo lee con `fs.readFileSync`, lo inserta y borra el temporal. `ruta_archivo` es solo referencial.
 
@@ -186,6 +188,7 @@ Detectados durante el análisis; corregirlos solo si se pide.
 3. `corsUpload.js` guarda en la ruta relativa `uploads/incidencias/` (depende del directorio desde donde se lance node), mientras que `upload.js` usa una ruta absoluta.
 4. `seed.js` tiene la contraseña del superadmin en el código y la imprime por consola: cambiarla tras el primer login.
 5. `@sendgrid/mail` es una dependencia sin uso.
+6. Pendientes de la revisión de normalización (2026-12-05): fotos como LONGBLOB en la BD (mejor disco/S3 + ruta), materiales en texto libre sin catálogo, timestamps duplicados (`reportes.fecha`/`createdAt`, `plant_data.createdAt`/`updatedAt`), nombres camelCase/snake_case mezclados, sin `CHECK` (cantidad > 0, costo >= 0) y `mantenimientos.userId` que en realidad es el técnico asignado.
 
 ## Al hacer cambios
 
