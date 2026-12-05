@@ -22,7 +22,7 @@ import {
 } from "../controllers/mantenimientoController.js";
 import { verificarToken, verificarRol } from "../middlewares/verificarToken.js";
 import { filtrarPlantasPorRol, exigirAccesoPlanta, exigirAccesoRecurso } from "../middlewares/verificarPlantaRol.js";
-import { uploadMantenimientos } from "../middlewares/upload.js";
+import { uploadMantenimientos, conErroresDeSubida } from "../middlewares/upload.js";
 
 const router = express.Router();
 
@@ -68,7 +68,7 @@ router.post("/:id/fotos",
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
     exigirAccesoRecurso('mantenimiento'),
-    uploadMantenimientos.array('fotos', 10),
+    conErroresDeSubida(uploadMantenimientos.array('fotos', 10)),
     subirFotos
 );
 
@@ -113,7 +113,7 @@ router.post("/:id/completar",
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
     exigirAccesoRecurso('mantenimiento'),
-    uploadMantenimientos.array('fotos', 10), 
+    conErroresDeSubida(uploadMantenimientos.array('fotos', 10)), 
     completarMantenimiento
 );
 

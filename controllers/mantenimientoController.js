@@ -6,6 +6,8 @@ import PDFDocument from 'pdfkit';
 import { logger } from "../utils/logger.js";
 import { esImagenValida } from "../utils/archivos.js";
 
+const TIPOS_FOTO = ['antes', 'despues'];
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -477,6 +479,14 @@ export const subirFotos = async (req, res) => {
             return res.status(400).json({
                 success: false,
                 message: "No se han subido archivos"
+            });
+        }
+
+        // tipo es ENUM NOT NULL en la BD: sin validarlo, un valor ausente o inválido daba 500
+        if (!TIPOS_FOTO.includes(tipo)) {
+            return res.status(400).json({
+                success: false,
+                message: "El tipo de foto debe ser 'antes' o 'despues'"
             });
         }
 

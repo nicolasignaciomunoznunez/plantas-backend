@@ -116,6 +116,15 @@ export const handleUploadError = (error, req, res, next) => {
     next(error);
 };
 
+// Envuelve un middleware de multer para que sus errores (tipo de archivo, tamaño,
+// cantidad) respondan 400 en vez de llegar al manejador global como 500
+export const conErroresDeSubida = (middlewareMulter) => (req, res, next) => {
+    middlewareMulter(req, res, (error) => {
+        if (error) return handleUploadError(error, req, res, next);
+        next();
+    });
+};
+
 // ✅ Exportar configuraciones específicas
 export { 
     uploadIncidencias, 
