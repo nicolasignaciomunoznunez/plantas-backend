@@ -20,16 +20,18 @@ export class DatoPlanta {
     // Crear nuevo dato
     static async crear(datosDato) {
         try {
+            // Una lectura puede traer solo algunos sensores: los que faltan van como NULL
+            // (mysql2 rechaza undefined en los parámetros y antes respondía 500)
             const [resultado] = await pool.execute(
                 `INSERT INTO plant_data (plantId, nivelLocal, presion, turbidez, cloro, energia, timestamp) 
                  VALUES (?, ?, ?, ?, ?, ?, ?)`,
                 [
                     datosDato.plantId,
-                    datosDato.nivelLocal,
-                    datosDato.presion,
-                    datosDato.turbidez,
-                    datosDato.cloro,
-                    datosDato.energia,
+                    datosDato.nivelLocal ?? null,
+                    datosDato.presion ?? null,
+                    datosDato.turbidez ?? null,
+                    datosDato.cloro ?? null,
+                    datosDato.energia ?? null,
                     datosDato.timestamp || new Date()
                 ]
             );
