@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import PDFDocument from 'pdfkit';
 import { logger } from "../utils/logger.js";
 import { esImagenValida } from "../utils/archivos.js";
+import { ESTADOS_INCIDENCIA, validarEnum, validarMateriales } from "../utils/validacion.js";
 
 const TIPOS_FOTO = ['antes', 'despues'];
 
@@ -34,12 +35,21 @@ export const crearIncidencia = async (req, res) => {
             });
         }
 
+        // El cliente siempre reporta en 'pendiente': el estado lo cambian técnicos y admin
+        const estadoInicial = req.usuario?.rol === 'cliente' ? undefined : estado;
+        if (estadoInicial !== undefined) {
+            const errorEstado = validarEnum(estadoInicial, ESTADOS_INCIDENCIA, 'Estado');
+            if (errorEstado) {
+                return res.status(400).json({ success: false, message: errorEstado });
+            }
+        }
+
         const nuevaIncidencia = await Incidencia.crear({
             plantId,
             userId,
             titulo,
             descripcion,
-            estado
+            estado: estadoInicial
         });
 
         res.status(201).json({
@@ -264,6 +274,19 @@ export const actualizarIncidencia = async (req, res) => {
             }
         }
 
+        if (!['titulo', 'descripcion', 'estado', 'fechaResolucion'].some((c) => datosActualizados[c] !== undefined)) {
+            return res.status(400).json({
+                success: false,
+                message: "No hay campos válidos para actualizar (titulo, descripcion, estado, fechaResolucion)"
+            });
+        }
+        if (datosActualizados.estado !== undefined) {
+            const errorEstado = validarEnum(datosActualizados.estado, ESTADOS_INCIDENCIA, 'Estado');
+            if (errorEstado) {
+                return res.status(400).json({ success: false, message: errorEstado });
+            }
+        }
+
         const incidenciaActualizada = await Incidencia.actualizar(id, datosActualizados);
 
         res.status(200).json({
@@ -290,6 +313,11 @@ export const cambiarEstadoIncidencia = async (req, res) => {
                 success: false,
                 message: "Estado es requerido"
             });
+        }
+
+        const errorEstado = validarEnum(estado, ESTADOS_INCIDENCIA, 'Estado');
+        if (errorEstado) {
+            return res.status(400).json({ success: false, message: errorEstado });
         }
 
         // ✅ SOLO TÉCNICOS Y ADMIN PUEDEN CAMBIAR ESTADO
@@ -451,6 +479,10 @@ export const agregarMateriales = async (req, res) => {
                 message: "Array de materiales es requerido"
             });
         }
+        const errorMateriales = validarMateriales(materiales, 'nombre');
+        if (errorMateriales) {
+            return res.status(400).json({ success: false, message: errorMateriales });
+        }
 
         // Verificar que la incidencia existe
         const incidencia = await Incidencia.buscarPorId(id);
@@ -489,6 +521,10 @@ export const completarIncidencia = async (req, res) => {
                 success: false,
                 message: "Resumen del trabajo es requerido"
             });
+        }
+        const errorMateriales = validarMateriales(materiales, 'nombre');
+        if (errorMateriales) {
+            return res.status(400).json({ success: false, message: errorMateriales });
         }
 
         // Verificar que la incidencia existe
