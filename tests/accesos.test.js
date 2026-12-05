@@ -8,22 +8,8 @@ import {
   crearIncidencia, crearMantenimiento, consultar
 } from "./helpers/bd.js";
 import app from "../app.js";
-
-// Primer arreglo que aparezca en la respuesta (cada controlador usa su propia clave)
-const lista = (body) => {
-  const arreglo = Object.values(body).find(Array.isArray);
-  assert.ok(arreglo, `La respuesta no trae una lista: ${JSON.stringify(body).slice(0, 200)}`);
-  return arreglo;
-};
+import { como, lista } from "./helpers/peticiones.js";
 const plantIdDe = (fila) => Number(fila.plantId ?? fila.plantaId ?? fila.planta_id);
-
-const como = (usuario) => ({
-  get: (url) => request(app).get(url).set("Authorization", `Bearer ${usuario.token}`),
-  post: (url, body = {}) => request(app).post(url).set("Authorization", `Bearer ${usuario.token}`).send(body),
-  put: (url, body = {}) => request(app).put(url).set("Authorization", `Bearer ${usuario.token}`).send(body),
-  patch: (url, body = {}) => request(app).patch(url).set("Authorization", `Bearer ${usuario.token}`).send(body),
-  delete: (url) => request(app).delete(url).set("Authorization", `Bearer ${usuario.token}`)
-});
 
 let A, B; // plantas
 let superadmin, adminA, tecnicoA, clienteA, clienteSinPlantas, tecnicoSinPlantas, tecnicoB, clienteB;

@@ -1,0 +1,54 @@
+# Corre la suite de pruebas de integración (npm test) en cada push y PR a main.
+# Usa un MySQL 8 desechable del propio runner: credenciales ficticias, ningún secreto real.
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root-solo-ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot-solo-ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      TEST_MYSQLHOST: 127.0.0.1
+      TEST_MYSQLPORT: "3306"
+      TEST_MYSQLUSER: root
+      TEST_MYSQLPASSWORD: root-solo-ci
+      TEST_MYSQLDATABASE: infraexpertdb_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # node --test con patrones glob necesita Node >= 21
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test
