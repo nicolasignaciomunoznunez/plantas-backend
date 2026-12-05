@@ -230,7 +230,7 @@ export const obtenerMantenimiento = async (req, res) => {
 export const obtenerMantenimientosPlanta = async (req, res) => {
     try {
         const { plantId } = req.params;
-        const mantenimientos = await Mantenimiento.obtenerPorPlanta(plantId);
+        const mantenimientos = await Mantenimiento.obtenerPorPlanta(plantId, req.filtrosPlanta || {});
 
         res.status(200).json({
             success: true,
@@ -248,7 +248,7 @@ export const obtenerMantenimientosPlanta = async (req, res) => {
 export const obtenerMantenimientosTecnico = async (req, res) => {
     try {
         const { userId } = req.params;
-        const mantenimientos = await Mantenimiento.obtenerPorTecnico(userId);
+        const mantenimientos = await Mantenimiento.obtenerPorTecnico(userId, req.filtrosPlanta || {});
 
         res.status(200).json({
             success: true,
@@ -394,39 +394,28 @@ export const obtenerMantenimientos = async (req, res) => {
         logger.log('🔒 [SEGURIDAD] Rol:', req.usuario?.rol);
         logger.log('🔒 [SEGURIDAD] UserID:', req.usuarioId);
 
-        // ✅ OBTENER PLANTAS PERMITIDAS SEGÚN ROL
-        let plantaIds = [];
-        
-        if (req.usuario.rol === 'tecnico') {
-            const { Planta } = await import('../models/plantaModel.js');
-            const plantasTecnico = await Planta.obtenerPorTecnico(req.usuarioId);
-            plantaIds = plantasTecnico.map(p => p.id);
-            logger.log('🔒 [SEGURIDAD] Técnico - Plantas asignadas:', plantaIds);
-            
-        } else if (req.usuario.rol === 'cliente') {
-            const { Planta } = await import('../models/plantaModel.js');
-            const plantasCliente = await Planta.obtenerPorCliente(req.usuarioId);
-            plantaIds = plantasCliente.map(p => p.id);
-            logger.log('🔒 [SEGURIDAD] Cliente - Sus plantas:', plantaIds);
-            
-        } else if (req.usuario.rol === 'superadmin') {
-            logger.log('🔒 [SEGURIDAD] Superadmin - Acceso total');
-            // No aplicar filtros para superadmin
-        }
+        // ✅ PLANTAS PERMITIDAS: vienen de filtrarPlantasPorRol (lista vacía = ninguna planta)
+        const { filtrosPlanta = {} } = req;
+        const filtrosSeguridad = filtrosPlanta.plantaIds ? { plantaIds: filtrosPlanta.plantaIds } : {};
 
-        // ✅ FILTROS DE SEGURIDAD OBLIGATORIOS
-        const filtrosSeguridad = {};
-        if (req.usuario.rol !== 'superadmin' && plantaIds.length > 0) {
-            filtrosSeguridad.plantaIds = plantaIds;
+        // ?plantaId solo puede acotar dentro de las plantas permitidas, nunca ampliarlas
+        if (plantaId) {
+            const idSolicitado = Number(plantaId);
+            if (filtrosSeguridad.plantaIds && !filtrosSeguridad.plantaIds.includes(idSolicitado)) {
+                return res.status(403).json({
+                    success: false,
+                    message: "No tienes acceso a esta planta"
+                });
+            }
+            filtrosSeguridad.plantaIds = [idSolicitado];
         }
 
         const offset = (pagina - 1) * limite;
-        
+
         const filtrosCombinados = {
             ...filtrosSeguridad,
             ...(estado && { estado }),
-            ...(tipo && { tipo }),
-            ...(plantaId && { plantaIds: [plantaId] })
+            ...(tipo && { tipo })
         };
 
         logger.log('🔒 [SEGURIDAD] Filtros finales aplicados:', filtrosCombinados);
@@ -448,7 +437,7 @@ export const obtenerMantenimientos = async (req, res) => {
             seguridad: {
                 usuario: req.usuario?.email,
                 rol: req.usuario?.rol,
-                plantasPermitidas: plantaIds,
+                plantasPermitidas: (filtrosPlanta.plantaIds || []).filter(id => id !== 0),
                 totalMantenimientosAccesibles: resultado.count
             }
         });
@@ -466,8 +455,8 @@ export const obtenerMantenimientos = async (req, res) => {
 // Agregar método optimizado para dashboard
 export const obtenerMantenimientosResumen = async (req, res) => {
   try {
-    const { filtrosMantenimiento = {} } = req; // ✅ Agregar esto
-    const resumen = await Mantenimiento.obtenerResumenDashboard(filtrosMantenimiento);
+    const { filtrosPlanta = {} } = req; // plantas permitidas del usuario
+    const resumen = await Mantenimiento.obtenerResumenDashboard(filtrosPlanta);
     res.json({ success: true, ...resumen });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -689,7 +678,7 @@ export const eliminarFoto = async (req, res) => {
     try {
         const { id, fotoId } = req.params;
 
-        const eliminado = await Mantenimiento.eliminarFoto(fotoId);
+        const eliminado = await Mantenimiento.eliminarFoto(fotoId, id);
         
         if (!eliminado) {
             return res.status(404).json({
@@ -717,7 +706,7 @@ export const eliminarMaterial = async (req, res) => {
     try {
         const { id, materialId } = req.params;
 
-        const eliminado = await Mantenimiento.eliminarMaterial(materialId);
+        const eliminado = await Mantenimiento.eliminarMaterial(materialId, id);
         
         if (!eliminado) {
             return res.status(404).json({

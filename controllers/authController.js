@@ -622,7 +622,16 @@ export const obtenerUsuarios = async (req, res) => {
     // ✅ SANITIZACIÓN COMPLETA DE PARÁMETROS
     const limiteNum = Math.max(1, Math.min(100, parseInt(limite) || 50));
     const paginaNum = Math.max(1, parseInt(pagina) || 1);
-    const rolProcesado = (rol && rol !== '' && ['admin', 'tecnico', 'cliente'].includes(rol)) ? rol : null;
+    const rolesVisibles = req.usuario.rol === 'superadmin'
+      ? ['superadmin', 'admin', 'tecnico', 'cliente']
+      : ['tecnico', 'cliente']; // admin gestiona técnicos y clientes, no otros admins
+    if (rol && !rolesVisibles.includes(rol)) {
+      return res.status(403).json({
+        success: false,
+        message: "No tienes permisos para ver usuarios con ese rol"
+      });
+    }
+    const rolProcesado = (rol && rol !== '') ? rol : null;
 
     logger.log('📊 [AUTH CONTROLLER] Parámetros sanitizados:', {
       limite: limiteNum,
@@ -631,7 +640,8 @@ export const obtenerUsuarios = async (req, res) => {
     });
 
     // ✅ LLAMADA SEGURA AL MODELO
-    const usuarios = await Usuario.obtenerTodos(limiteNum, paginaNum, rolProcesado);
+    const usuarios = (await Usuario.obtenerTodos(limiteNum, paginaNum, rolProcesado))
+      .filter(u => rolesVisibles.includes(u.rol));
 
     res.status(200).json({
       success: true,
@@ -691,11 +701,31 @@ export const actualizarRolUsuario = async (req, res) => {
       });
     }
 
+    const usuarioActual = await Usuario.buscarPorId(usuarioId);
+    if (!usuarioActual) {
+      return res.status(404).json({
+        success: false,
+        message: "Usuario no encontrado"
+      });
+    }
+
     const usuarioActualizado = await Usuario.actualizarRol(usuarioId, nuevoRol);
+
+    // Las plantas de un cliente y las de un técnico/admin significan cosas distintas:
+    // al pasar de cliente a personal (o al revés) se quitan sus asignaciones.
+    const eraCliente = usuarioActual.rol === 'cliente';
+    const esCliente = nuevoRol === 'cliente';
+    let asignacionesEliminadas = false;
+    if (eraCliente !== esCliente) {
+      await Usuario.removerTodasLasPlantas(usuarioId);
+      asignacionesEliminadas = true;
+    }
 
     res.status(200).json({
       success: true,
-      message: "Rol actualizado correctamente",
+      message: asignacionesEliminadas
+        ? "Rol actualizado correctamente. Se quitaron sus plantas asignadas; asígnalas de nuevo si corresponde"
+        : "Rol actualizado correctamente",
       usuario: {
         id: usuarioActualizado.id,
         nombre: usuarioActualizado.nombre,

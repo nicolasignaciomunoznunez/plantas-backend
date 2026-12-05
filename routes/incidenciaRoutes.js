@@ -18,7 +18,7 @@ import {
     eliminarMaterial
 } from "../controllers/incidenciaController.js";
 import { verificarToken, verificarRol } from "../middlewares/verificarToken.js";
-import { filtrarPlantasPorRol } from "../middlewares/verificarPlantaRol.js";
+import { filtrarPlantasPorRol, exigirAccesoPlanta, exigirAccesoRecurso } from "../middlewares/verificarPlantaRol.js";
 import { 
     uploadCorsMiddleware, 
     uploadMultiple, 
@@ -41,6 +41,7 @@ router.post("/:id/fotos",
     uploadCorsMiddleware,           // 1. CORS PRIMERO (configura headers)
     verificarRol(['admin', 'tecnico']), // 2. Verificar permisos
     filtrarPlantasPorRol(),         // 3. Verificar acceso a planta
+    exigirAccesoRecurso('incidencia'),
     (req, res, next) => {           // 4. Multer como función middleware
         logger.log('📤 [MULTER] Procesando archivos...');
         uploadMultiple(req, res, (err) => {
@@ -58,11 +59,13 @@ router.post("/:id/fotos",
 // ==================== RUTAS DE REPORTE PDF ====================
 router.get("/:id/reporte-pdf", 
     filtrarPlantasPorRol(),
+    exigirAccesoRecurso('incidencia'),
     generarReportePDF
 );
 
 router.get("/:id/completa", 
     filtrarPlantasPorRol(),
+    exigirAccesoRecurso('incidencia'),
     obtenerIncidenciaCompleta
 );
 
@@ -70,12 +73,14 @@ router.get("/:id/completa",
 router.post("/:id/materiales", 
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(),
+    exigirAccesoRecurso('incidencia'),
     agregarMateriales
 );
 
 router.delete("/:id/materiales/:materialId", 
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(),
+    exigirAccesoRecurso('incidencia'),
     eliminarMaterial
 );
 
@@ -83,6 +88,7 @@ router.delete("/:id/materiales/:materialId",
 router.put("/:id/completar", 
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(),
+    exigirAccesoRecurso('incidencia'),
     completarIncidencia
 );
 
@@ -90,12 +96,14 @@ router.put("/:id/completar",
 router.delete("/:id/fotos/:fotoId", 
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(),
+    exigirAccesoRecurso('incidencia'),
     eliminarFoto
 );
 
 // ==================== RUTAS CON PARÁMETROS ====================
 router.get("/planta/:plantId", 
     filtrarPlantasPorRol(),
+    exigirAccesoPlanta('params.plantId'),
     obtenerIncidenciasPlanta
 );
 
@@ -107,30 +115,35 @@ router.get("/estado/:estado",
 // ==================== RUTAS GENERALES ====================
 router.get("/:id", 
     filtrarPlantasPorRol(),
+    exigirAccesoRecurso('incidencia'),
     obtenerIncidencia
 );
 
 router.put("/:id", 
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(),
+    exigirAccesoRecurso('incidencia'),
     actualizarIncidencia
 );
 
 router.patch("/:id/estado", 
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(),
+    exigirAccesoRecurso('incidencia'),
     cambiarEstadoIncidencia
 );
 
 router.delete("/:id", 
     verificarRol(['admin']), 
     filtrarPlantasPorRol(),
+    exigirAccesoRecurso('incidencia'),
     eliminarIncidencia
 );
 
 // ==================== RUTAS SIN PARÁMETROS ====================
 router.post("/", 
     filtrarPlantasPorRol(),
+    exigirAccesoPlanta('body.plantId'),
     crearIncidencia
 );
 
@@ -145,7 +158,7 @@ router.get("/resumen/dashboard",
 );
 
 // ==================== RUTAS DE PRUEBA Y DIAGNÓSTICO ====================
-router.get("/test/cors", uploadCorsMiddleware, (req, res) => {
+router.get("/test/cors", verificarRol(['superadmin']), uploadCorsMiddleware, (req, res) => {
     res.json({
         success: true,
         message: "CORS test successful",
@@ -159,7 +172,7 @@ router.get("/test/cors", uploadCorsMiddleware, (req, res) => {
 });
 
 // Ruta para probar multer sin autenticación estricta
-router.post("/test/upload", 
+router.post("/test/upload", verificarRol(['superadmin']),
     uploadCorsMiddleware,
     (req, res, next) => {
         logger.log('📤 [TEST MULTER] Procesando archivos de prueba...');

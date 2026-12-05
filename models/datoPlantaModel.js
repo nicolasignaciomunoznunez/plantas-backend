@@ -124,8 +124,16 @@ static async obtenerPorPlanta(plantId, limite = 100, pagina = 1) {
     }
 
     // Obtener último dato de cada planta
-    static async obtenerUltimosDatos() {
+    static async obtenerUltimosDatos(filtros = {}) {
         try {
+            // Solo las plantas permitidas al usuario (filtros.plantaIds del middleware)
+            let filtroPlantas = '';
+            const valores = [];
+            if (filtros.plantaIds && filtros.plantaIds.length > 0) {
+                filtroPlantas = `AND pd1.plantId IN (${filtros.plantaIds.map(() => '?').join(',')})`;
+                valores.push(...filtros.plantaIds);
+            }
+
             const [datos] = await pool.execute(`
                 SELECT pd1.*, p.nombre as plantaNombre 
                 FROM plant_data pd1 
@@ -135,8 +143,9 @@ static async obtenerPorPlanta(plantId, limite = 100, pagina = 1) {
                     FROM plant_data pd2 
                     WHERE pd2.plantId = pd1.plantId
                 )
+                ${filtroPlantas}
                 ORDER BY p.nombre
-            `);
+            `, valores);
 
             return datos.map(dato => new DatoPlanta(dato));
         } catch (error) {

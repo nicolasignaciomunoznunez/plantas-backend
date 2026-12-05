@@ -14,3 +14,6 @@ uploads/
 npm-debug.log*
 .DS_Store
 Thumbs.db
+
+# Contexto local de Claude (no versionar)
+CLAUDE.md

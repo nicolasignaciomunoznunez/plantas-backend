@@ -103,7 +103,7 @@ export const obtenerDatosRangoFechas = async (req, res) => {
 
 export const obtenerUltimosDatos = async (req, res) => {
     try {
-        const datos = await DatoPlanta.obtenerUltimosDatos();
+        const datos = await DatoPlanta.obtenerUltimosDatos(req.filtrosPlanta || {});
 
         res.status(200).json({
             success: true,

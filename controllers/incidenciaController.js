@@ -581,7 +581,7 @@ export const eliminarFoto = async (req, res) => {
     try {
         const { id, fotoId } = req.params;
 
-        const eliminado = await Incidencia.eliminarFoto(fotoId);
+        const eliminado = await Incidencia.eliminarFoto(fotoId, id);
         
         if (!eliminado) {
             return res.status(404).json({
@@ -609,7 +609,7 @@ export const eliminarMaterial = async (req, res) => {
     try {
         const { id, materialId } = req.params;
 
-        const eliminado = await Incidencia.eliminarMaterial(materialId);
+        const eliminado = await Incidencia.eliminarMaterial(materialId, id);
         
         if (!eliminado) {
             return res.status(404).json({

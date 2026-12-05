@@ -6,18 +6,24 @@ import {
     obtenerUltimosDatos
 } from "../controllers/datoPlantaController.js";
 import { verificarToken, verificarRol } from "../middlewares/verificarToken.js";
+import { filtrarPlantasPorRol, exigirAccesoPlanta } from "../middlewares/verificarPlantaRol.js";
 
 const router = express.Router();
 
 // Todas las rutas requieren autenticación
 router.use(verificarToken);
 
-// Rutas para crear datos (sistemas automáticos o técnicos)
-router.post("/", verificarRol(['admin', 'tecnico']), crearDato);
+// Rutas para crear datos (sistemas automáticos o técnicos): solo en plantas asignadas
+router.post("/",
+    verificarRol(['admin', 'tecnico']),
+    filtrarPlantasPorRol(),
+    exigirAccesoPlanta('body.plantId'),
+    crearDato
+);
 
-// Rutas para consultar datos
-router.get("/planta/:plantId", obtenerDatosPlanta);
-router.get("/planta/:plantId/rango", obtenerDatosRangoFechas);
-router.get("/ultimos", obtenerUltimosDatos);
+// Rutas para consultar datos (solo plantas asignadas)
+router.get("/planta/:plantId", filtrarPlantasPorRol(), exigirAccesoPlanta('params.plantId'), obtenerDatosPlanta);
+router.get("/planta/:plantId/rango", filtrarPlantasPorRol(), exigirAccesoPlanta('params.plantId'), obtenerDatosRangoFechas);
+router.get("/ultimos", filtrarPlantasPorRol(), obtenerUltimosDatos);
 
 export default router;

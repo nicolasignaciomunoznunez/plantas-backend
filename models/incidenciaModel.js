@@ -618,11 +618,11 @@ static async completarIncidencia(id, datosCompletar) {
     }
 
     // ✅ NUEVO: Eliminar fotos de incidencia
-    static async eliminarFoto(fotoId) {
+    static async eliminarFoto(fotoId, incidenciaId) {
         try {
             const [resultado] = await pool.execute(
-                `DELETE FROM incidencia_fotos WHERE id = ?`,
-                [fotoId]
+                `DELETE FROM incidencia_fotos WHERE id = ? AND incidencia_id = ?`,
+                [fotoId, incidenciaId]
             );
             return resultado.affectedRows > 0;
         } catch (error) {
@@ -631,11 +631,11 @@ static async completarIncidencia(id, datosCompletar) {
     }
 
     // ✅ NUEVO: Eliminar material de incidencia
-    static async eliminarMaterial(materialId) {
+    static async eliminarMaterial(materialId, incidenciaId) {
         try {
             const [resultado] = await pool.execute(
-                `DELETE FROM incidencia_materiales WHERE id = ?`,
-                [materialId]
+                `DELETE FROM incidencia_materiales WHERE id = ? AND incidencia_id = ?`,
+                [materialId, incidenciaId]
             );
             return resultado.affectedRows > 0;
         } catch (error) {

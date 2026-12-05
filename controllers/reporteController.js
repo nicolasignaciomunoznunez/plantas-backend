@@ -64,7 +64,7 @@ export const crearReporte = async (req, res) => {
 export const obtenerReporte = async (req, res) => {
     try {
         const { id } = req.params;
-        const reporte = await Reporte.buscarPorId(id);
+        const reporte = await Reporte.buscarPorId(id, req.filtrosPlanta || {});
 
         if (!reporte) {
             return res.status(404).json({
@@ -103,7 +103,7 @@ export const obtenerReportes = async (req, res) => {
 
         logger.log('🔢 [REPORTE CONTROLLER] Parámetros numéricos:', { limitNum, paginaNum });
 
-        const reportes = await Reporte.obtenerTodos(limitNum, paginaNum);
+        const reportes = await Reporte.obtenerTodos(limitNum, paginaNum, req.filtrosPlanta || {});
 
         res.status(200).json({
             success: true,
@@ -125,7 +125,7 @@ export const obtenerReportes = async (req, res) => {
 export const obtenerReportesPlanta = async (req, res) => {
     try {
         const { plantId } = req.params;
-        const reportes = await Reporte.obtenerPorPlanta(plantId);
+        const reportes = await Reporte.obtenerPorPlanta(plantId, req.filtrosPlanta || {});
 
         res.status(200).json({
             success: true,
@@ -143,7 +143,7 @@ export const obtenerReportesPlanta = async (req, res) => {
 export const obtenerReportesUsuario = async (req, res) => {
     try {
         const { usuarioId } = req.params;
-        const reportes = await Reporte.obtenerPorUsuario(usuarioId);
+        const reportes = await Reporte.obtenerPorUsuario(usuarioId, req.filtrosPlanta || {});
 
         res.status(200).json({
             success: true,
@@ -187,7 +187,7 @@ export const descargarReporte = async (req, res) => {
     try {
         const { id } = req.params;
         
-        const reporte = await Reporte.buscarPorId(id);
+        const reporte = await Reporte.buscarPorId(id, req.filtrosPlanta || {});
         
         if (!reporte) {
             return res.status(404).json({

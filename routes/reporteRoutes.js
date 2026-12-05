@@ -9,9 +9,7 @@ import {
     descargarReporte
 } from "../controllers/reporteController.js";
 import { verificarToken, verificarRol } from "../middlewares/verificarToken.js";
-import { 
-    filtrarPlantasPorRol 
-} from "../middlewares/verificarPlantaRol.js";
+import { filtrarPlantasPorRol, exigirAccesoPlanta, exigirAccesoRecurso } from "../middlewares/verificarPlantaRol.js";
 
 const router = express.Router();
 
@@ -22,6 +20,7 @@ router.use(verificarToken);
 router.post("/", 
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Para validar la plantaId del body
+    exigirAccesoPlanta('body.plantId'),
     crearReporte
 );
 
@@ -33,11 +32,13 @@ router.get("/",
 
 router.get("/:id", 
     filtrarPlantasPorRol(), // ✅ Verifica acceso al reporte
+    exigirAccesoRecurso('reporte'),
     obtenerReporte
 );
 
 router.get("/planta/:plantId", 
     filtrarPlantasPorRol(), // ✅ Filtra por plantas del usuario
+    exigirAccesoPlanta('params.plantId'),
     obtenerReportesPlanta
 );
 
@@ -48,6 +49,7 @@ router.get("/usuario/:usuarioId",
 
 router.get("/descargar/:id", 
     filtrarPlantasPorRol(), // ✅ Verifica acceso al reporte
+    exigirAccesoRecurso('reporte'),
     descargarReporte
 );
 
@@ -55,6 +57,7 @@ router.get("/descargar/:id",
 router.delete("/:id", 
     verificarRol(['admin']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
+    exigirAccesoRecurso('reporte'),
     eliminarReporte
 );
 

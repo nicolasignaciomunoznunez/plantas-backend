@@ -184,8 +184,10 @@ export const obtenerDashboardCompleto = async (req, res) => {
 // ✅ INVALIDAR CACHE MEJORADO
 export const invalidarCacheDashboard = async (req, res) => {
   try {
-    const { usuarioId } = req.query;
-    
+    // Solo el superadmin puede vaciar la caché de otros usuarios o la de todos
+    const esSuperadmin = req.usuario?.rol === 'superadmin';
+    const usuarioId = esSuperadmin ? req.query.usuarioId : req.usuarioId;
+
     if (usuarioId) {
       clearUserCache(usuarioId);
       logger.log(`🔄 [DASHBOARD] Cache invalidado para usuario: ${usuarioId}`);

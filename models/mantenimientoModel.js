@@ -745,11 +745,11 @@ static async obtenerEstadisticasReporte(mantenimientoId) {
 }
 
 // Eliminar foto de mantenimiento
-static async eliminarFoto(fotoId) {
+static async eliminarFoto(fotoId, mantenimientoId) {
     try {
         const [resultado] = await pool.execute(
-            `DELETE FROM mantenimiento_fotos WHERE id = ?`,
-            [fotoId]
+            `DELETE FROM mantenimiento_fotos WHERE id = ? AND mantenimiento_id = ?`,
+            [fotoId, mantenimientoId]
         );
         return resultado.affectedRows > 0;
     } catch (error) {
@@ -758,11 +758,11 @@ static async eliminarFoto(fotoId) {
 }
 
 // Eliminar material de mantenimiento
-static async eliminarMaterial(materialId) {
+static async eliminarMaterial(materialId, mantenimientoId) {
     try {
         const [resultado] = await pool.execute(
-            `DELETE FROM mantenimiento_materiales WHERE id = ?`,
-            [materialId]
+            `DELETE FROM mantenimiento_materiales WHERE id = ? AND mantenimiento_id = ?`,
+            [materialId, mantenimientoId]
         );
         return resultado.affectedRows > 0;
     } catch (error) {

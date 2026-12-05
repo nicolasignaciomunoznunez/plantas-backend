@@ -21,9 +21,7 @@ import {
     obtenerMantenimientosResumen
 } from "../controllers/mantenimientoController.js";
 import { verificarToken, verificarRol } from "../middlewares/verificarToken.js";
-import { 
-    filtrarPlantasPorRol 
-} from "../middlewares/verificarPlantaRol.js";
+import { filtrarPlantasPorRol, exigirAccesoPlanta, exigirAccesoRecurso } from "../middlewares/verificarPlantaRol.js";
 import { uploadMantenimientos } from "../middlewares/upload.js";
 
 const router = express.Router();
@@ -44,16 +42,19 @@ router.get("/resumen/dashboard",
 
 router.get("/:id", 
     filtrarPlantasPorRol(), // ✅ Verifica acceso al mantenimiento
+    exigirAccesoRecurso('mantenimiento'),
     obtenerMantenimiento
 );
 
 router.get("/:id/completo", 
     filtrarPlantasPorRol(), // ✅ Verifica acceso al mantenimiento
+    exigirAccesoRecurso('mantenimiento'),
     obtenerMantenimientoCompleto
 );
 
 router.get("/planta/:plantId", 
     filtrarPlantasPorRol(), // ✅ Filtra por plantas del usuario
+    exigirAccesoPlanta('params.plantId'),
     obtenerMantenimientosPlanta
 );
 
@@ -66,6 +67,7 @@ router.get("/tecnico/:userId",
 router.post("/:id/fotos", 
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
+    exigirAccesoRecurso('mantenimiento'),
     uploadMantenimientos.array('fotos', 10),
     subirFotos
 );
@@ -73,6 +75,7 @@ router.post("/:id/fotos",
 router.delete("/:id/fotos/:fotoId", 
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
+    exigirAccesoRecurso('mantenimiento'),
     eliminarFoto
 );
 
@@ -80,12 +83,14 @@ router.delete("/:id/fotos/:fotoId",
 router.post("/:id/materiales", 
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
+    exigirAccesoRecurso('mantenimiento'),
     agregarMateriales
 );
 
 router.delete("/:id/materiales/:materialId", 
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
+    exigirAccesoRecurso('mantenimiento'),
     eliminarMaterial
 );
 
@@ -93,18 +98,21 @@ router.delete("/:id/materiales/:materialId",
 router.post("/", 
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Para validar la plantaId del body
+    exigirAccesoPlanta('body.plantId'),
     crearMantenimiento
 );
 
 router.post("/:id/iniciar", 
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
+    exigirAccesoRecurso('mantenimiento'),
     iniciarMantenimiento
 );
 
 router.post("/:id/completar", 
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
+    exigirAccesoRecurso('mantenimiento'),
     uploadMantenimientos.array('fotos', 10), 
     completarMantenimiento
 );
@@ -113,12 +121,14 @@ router.post("/:id/completar",
 router.put("/:id", 
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
+    exigirAccesoRecurso('mantenimiento'),
     actualizarMantenimiento
 );
 
 router.patch("/:id/estado", 
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
+    exigirAccesoRecurso('mantenimiento'),
     cambiarEstadoMantenimiento
 );
 
@@ -126,18 +136,21 @@ router.patch("/:id/estado",
 router.post("/:id/checklist", 
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
+    exigirAccesoRecurso('mantenimiento'),
     agregarItemChecklist
 );
 
 router.put("/checklist/:itemId", 
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
+    exigirAccesoRecurso('checklist', 'itemId'),
     actualizarItemChecklist
 );
 
 // ==================== RUTA PARA REPORTE PDF ====================
 router.get("/:id/reporte-pdf", 
     filtrarPlantasPorRol(), // ✅ Verifica acceso al mantenimiento
+    exigirAccesoRecurso('mantenimiento'),
     generarReportePDF
 );
 
@@ -145,6 +158,7 @@ router.get("/:id/reporte-pdf",
 router.delete("/:id", 
     verificarRol(['admin']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
+    exigirAccesoRecurso('mantenimiento'),
     eliminarMantenimiento
 );
 

@@ -17,6 +17,7 @@ import {
 import { verificarToken, verificarRol } from "../middlewares/verificarToken.js";
 import { 
     filtrarPlantasPorRol,
+    exigirAccesoPlanta,
     prevenirCreacionPlantas 
 } from "../middlewares/verificarPlantaRol.js";
 
@@ -28,29 +29,30 @@ router.use(verificarToken);
 // ==================== RUTAS GENERALES DE PLANTAS ====================
 router.get("/", filtrarPlantasPorRol(), obtenerPlantas);
 router.get("/:id", filtrarPlantasPorRol(), obtenerPlanta);
-router.get("/cliente/:clienteId", verificarRol(['superadmin', 'admin']), obtenerPlantasCliente);
+router.get("/cliente/:clienteId", verificarRol(['superadmin', 'admin']), filtrarPlantasPorRol(), obtenerPlantasCliente);
 
 // ==================== RUTAS DE GESTIÓN ====================
 // ✅ CORREGIDO: Solo superadmin puede crear plantas
 router.post("/", prevenirCreacionPlantas(), crearPlanta);
 
 // ✅ CORREGIDO: Solo superadmin y admin pueden actualizar/eliminar
-router.put("/:id", verificarRol(['superadmin', 'admin']), actualizarPlanta);
-router.delete("/:id", verificarRol(['superadmin', 'admin']), eliminarPlanta);
+router.put("/:id", verificarRol(['superadmin', 'admin']), filtrarPlantasPorRol(), exigirAccesoPlanta('params.id'), actualizarPlanta);
+// Eliminar una planta borra en cascada todo su historial: solo superadmin
+router.delete("/:id", verificarRol(['superadmin']), eliminarPlanta);
 
 // ==================== RUTAS DE ASIGNACIÓN ====================
-router.post('/asignar', verificarRol(['superadmin', 'admin']), asignarPlantaUsuario);
-router.get('/usuario/:usuarioId', verificarRol(['superadmin', 'admin']), obtenerPlantasUsuario);
+router.post('/asignar', verificarRol(['superadmin', 'admin']), filtrarPlantasPorRol(), exigirAccesoPlanta('body.plantaId'), asignarPlantaUsuario);
+router.get('/usuario/:usuarioId', verificarRol(['superadmin', 'admin']), filtrarPlantasPorRol(), obtenerPlantasUsuario);
 
 // ==================== RUTAS MUCHOS-A-MUCHOS ====================
 // Obtener planta completa con técnicos y clientes
 router.get('/:id/completa', filtrarPlantasPorRol(), obtenerPlantaCompleta);
 
 // Asignar múltiples técnicos a una planta
-router.post('/:id/asignar-tecnicos', verificarRol(['superadmin', 'admin']), asignarMultiplesTecnicos);
+router.post('/:id/asignar-tecnicos', verificarRol(['superadmin', 'admin']), filtrarPlantasPorRol(), exigirAccesoPlanta('params.id'), asignarMultiplesTecnicos);
 
 // Asignar múltiples clientes a una planta  
-router.post('/:id/asignar-clientes', verificarRol(['superadmin', 'admin']), asignarMultiplesClientes);
+router.post('/:id/asignar-clientes', verificarRol(['superadmin', 'admin']), filtrarPlantasPorRol(), exigirAccesoPlanta('params.id'), asignarMultiplesClientes);
 
 // Obtener todas las plantas con relaciones completas (solo superadmin)
 router.get('/completas/completas', verificarRol(['superadmin']), obtenerPlantasCompletas);

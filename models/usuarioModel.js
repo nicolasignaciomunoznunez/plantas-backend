@@ -213,7 +213,8 @@ export class Usuario {
     // Actualizar perfil de usuario
     static async actualizarPerfil(id, datosActualizados) {
         try {
-            const camposPermitidos = ['nombre', 'email', 'rol'];
+            // El rol NO va aquí: solo se cambia con actualizarRol (superadmin)
+            const camposPermitidos = ['nombre', 'email'];
             const camposParaActualizar = [];
             const valores = [];
 
@@ -387,6 +388,19 @@ static async obtenerTodos(limite = 50, pagina = 1, rol = null) {
             return resultado.affectedRows > 0;
         } catch (error) {
             throw new Error(`Error al remover planta: ${error.message}`);
+        }
+    }
+
+    // Quitar todas las asignaciones de plantas de un usuario (p. ej., al cambiar de rol)
+    static async removerTodasLasPlantas(usuarioId) {
+        try {
+            const [resultado] = await pool.execute(
+                `DELETE FROM usuario_plantas WHERE usuario_id = ?`,
+                [usuarioId]
+            );
+            return resultado.affectedRows;
+        } catch (error) {
+            throw new Error(`Error al remover plantas del usuario: ${error.message}`);
         }
     }
 

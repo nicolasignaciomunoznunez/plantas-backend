@@ -2,6 +2,32 @@ import { Planta } from "../models/plantaModel.js";
 import { Usuario } from "../models/usuarioModel.js";
 import { logger } from "../utils/logger.js";
 
+// Valida que todos los ids existan y tengan el rol esperado (evita, p. ej., que un admin
+// se agregue a sí mismo como "técnico" de una planta). Devuelve un mensaje de error o null.
+const validarUsuariosConRol = async (ids, rolEsperado) => {
+    for (const id of ids) {
+        const idNum = Number(id);
+        if (!Number.isInteger(idNum) || idNum <= 0) {
+            return `Id de usuario inválido: ${id}`;
+        }
+        const usuario = await Usuario.buscarPorId(idNum);
+        if (!usuario) {
+            return `El usuario ${id} no existe`;
+        }
+        if (usuario.rol !== rolEsperado) {
+            return `El usuario ${id} no tiene rol ${rolEsperado}`;
+        }
+    }
+    return null;
+};
+
+// Para admin: deja solo las plantas que él mismo tiene asignadas (superadmin ve todas)
+const limitarAPlantasPermitidas = (req, plantas) => {
+    const permitidas = req.filtrosPlanta?.plantaIds;
+    if (!permitidas) return plantas;
+    return plantas.filter(p => permitidas.includes(Number(p.id)));
+};
+
 export const crearPlanta = async (req, res) => {
     try {
         const { nombre, ubicacion } = req.body; // ❌ ELIMINAR: clienteId
@@ -110,7 +136,7 @@ export const obtenerPlantasCliente = async (req, res) => {
         });
     }
     
-    const plantas = await Planta.obtenerPorCliente(clienteId);
+    const plantas = limitarAPlantasPermitidas(req, await Planta.obtenerPorCliente(clienteId));
     
     logger.log('📊 [CONTROLLER] Plantas encontradas:', plantas.length);
     
@@ -347,7 +373,7 @@ export const obtenerPlantasUsuario = async (req, res) => {
 
     if (usuario.rol === 'tecnico') {
       // ✅ CORREGIDO: Pasar filtros al modelo
-      plantas = await Planta.obtenerPorTecnico(usuarioId, filtrosPlanta);
+      plantas = await Planta.obtenerPorTecnico(usuarioId);
     } else if (usuario.rol === 'cliente') {
       plantas = await Planta.obtenerPorCliente(usuarioId);
     } else {
@@ -359,7 +385,7 @@ export const obtenerPlantasUsuario = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      plantas
+      plantas: limitarAPlantasPermitidas(req, plantas)
     });
 
   } catch (error) {
@@ -386,6 +412,11 @@ export const asignarMultiplesTecnicos = async (req, res) => {
         success: false,
         message: "Lista de técnicos es requerida"
       });
+    }
+
+    const errorTecnicos = await validarUsuariosConRol(tecnicosIds, 'tecnico');
+    if (errorTecnicos) {
+      return res.status(400).json({ success: false, message: errorTecnicos });
     }
 
     const plantaActualizada = await Planta.asignarTecnicos(id, tecnicosIds);
@@ -420,10 +451,15 @@ export const asignarMultiplesClientes = async (req, res) => {
       });
     }
 
+    const errorClientes = await validarUsuariosConRol(clientesIds, 'cliente');
+    if (errorClientes) {
+      return res.status(400).json({ success: false, message: errorClientes });
+    }
+
     // Verificar que ningún cliente ya tenga planta asignada
     for (const clienteId of clientesIds) {
       const plantasDelCliente = await Planta.obtenerPorCliente(clienteId);
-      if (plantasDelCliente.length > 0) {
+      if (plantasDelCliente.some(p => Number(p.id) !== Number(id))) {
         return res.status(400).json({
           success: false,
           message: `El cliente ${clienteId} ya tiene una planta asignada`
