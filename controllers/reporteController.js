@@ -9,6 +9,12 @@ import PDFDocument from 'pdfkit';
 import { logger } from "../utils/logger.js";
 import { TIPOS_REPORTE, PERIODOS_REPORTE, validarEnum } from "../utils/validacion.js";
 
+// El cliente solo ve las incidencias que él reportó, también dentro del PDF del reporte
+export const incidenciasVisiblesPara = (usuario, incidencias) =>
+    usuario?.rol === 'cliente'
+        ? incidencias.filter((i) => Number(i.userId) === Number(usuario.id))
+        : incidencias;
+
 export const crearReporte = async (req, res) => {
     try {
         const { plantId, tipo, descripcion, periodo, titulo } = req.body;
@@ -270,10 +276,9 @@ switch(reporte.periodo) {
 
      try {
     // ✅ OBTENER INCIDENCIAS USANDO EL NUEVO MÉTODO
-    datosFiltrados.incidencias = await Incidencia.obtenerPorPlantaYRangoFechas(
-        reporte.plantId, 
-        fechaInicio, 
-        fechaFin
+    datosFiltrados.incidencias = incidenciasVisiblesPara(
+        req.usuario,
+        await Incidencia.obtenerPorPlantaYRangoFechas(reporte.plantId, fechaInicio, fechaFin)
     );
     
     // ✅ OBTENER MANTENIMIENTOS USANDO EL NUEVO MÉTODO

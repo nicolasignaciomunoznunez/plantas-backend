@@ -167,3 +167,19 @@ describe("Dashboard", () => {
     assert.equal(estado.cachesUsuario.length, 0);
   });
 });
+
+describe("PDF de reportes y la regla del cliente", () => {
+  it("al cliente solo se le muestran sus incidencias; técnico y admin ven todas", async () => {
+    const { incidenciasVisiblesPara } = await import("../controllers/reporteController.js");
+    const incidencias = [{ id: 1, userId: clienteA.id }, { id: 2, userId: tecnicoA.id }, { id: 3, userId: 999 }];
+    assert.deepEqual(incidenciasVisiblesPara({ id: clienteA.id, rol: "cliente" }, incidencias).map((i) => i.id), [1]);
+    assert.equal(incidenciasVisiblesPara({ id: tecnicoA.id, rol: "tecnico" }, incidencias).length, 3);
+    assert.equal(incidenciasVisiblesPara({ id: adminA.id, rol: "admin" }, incidencias).length, 3);
+  });
+
+  it("el cliente descarga el reporte de incidencias de su planta (PDF válido)", async () => {
+    await crearIncidencia(A, tecnicoA.id, "Incidencia de otro usuario");
+    const r = await como(tecnicoA).post("/api/reportes", { plantId: A, tipo: "incidencias" });
+    esPDF(await descargar(clienteA, `/api/reportes/descargar/${r.body.reporte.id}`));
+  });
+});
