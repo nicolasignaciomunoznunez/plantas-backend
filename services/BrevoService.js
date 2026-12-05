@@ -1,12 +1,13 @@
 // services/BrevoService.js - VERSIÓN COMPLETA CON CONTACTO
 import nodemailer from 'nodemailer';
 import dotenv from 'dotenv';
+import { logger } from '../utils/logger.js';
 
 dotenv.config();
 
 // Configurar transporte con BREVO
 const createTransporter = () => {
-  console.log('📧 [BREVO] Configurando transporte SMTP');
+  logger.log('📧 [BREVO] Configurando transporte SMTP');
   
   return nodemailer.createTransport({
     host: process.env.EMAIL_HOST || 'smtp-relay.brevo.com',
@@ -285,7 +286,7 @@ const EMAIL_TEMPLATES = {
 export class EmailService {
   static async sendEmail(to, subject, html, text = '') {
     try {
-      console.log('📧 [BREVO] Enviando email a:', to);
+      logger.log('📧 [BREVO] Enviando email a:', to);
       
       const transporter = createTransporter();
       
@@ -302,8 +303,8 @@ export class EmailService {
 
       const info = await transporter.sendMail(mailOptions);
       
-      console.log('✅ [BREVO] Email enviado exitosamente');
-      console.log('   ID:', info.messageId);
+      logger.log('✅ [BREVO] Email enviado exitosamente');
+      logger.log('   ID:', info.messageId);
       
       return { 
         success: true, 
@@ -387,9 +388,9 @@ del sitio web de InfraExpert.
       // Enviar al email de la empresa
       const toEmail = process.env.CONTACT_EMAIL || 'contactoinfraexpert@gmail.com';
       
-      console.log('📧 [CONTACTO] Enviando mensaje de:', contactData.name);
-      console.log('   📩 Para:', toEmail);
-      console.log('   📞 Teléfono:', contactData.phone);
+      logger.log('📧 [CONTACTO] Enviando mensaje de:', contactData.name);
+      logger.log('   📩 Para:', toEmail);
+      logger.log('   📞 Teléfono:', contactData.phone);
       
       const result = await this.sendEmail(toEmail, subject, html, text);
       
@@ -435,7 +436,7 @@ Saludos cordiales,
 El equipo de InfraExpert
       `;
       
-      console.log('📧 [CONTACTO] Enviando confirmación a:', contactData.email);
+      logger.log('📧 [CONTACTO] Enviando confirmación a:', contactData.email);
       
       const result = await this.sendEmail(contactData.email, subject, html, text);
       
@@ -463,7 +464,7 @@ El equipo de InfraExpert
     try {
       const transporter = createTransporter();
       await transporter.verify();
-      console.log('✅ [BREVO] Conexión SMTP verificada');
+      logger.log('✅ [BREVO] Conexión SMTP verificada');
       return true;
     } catch (error) {
       console.error('❌ [BREVO] Error verificando conexión:', error.message);
@@ -481,12 +482,12 @@ El equipo de InfraExpert
         comment: 'Este es un mensaje de prueba del sistema de contacto.'
       };
       
-      console.log('🧪 [TEST] Probando envío de email de contacto...');
+      logger.log('🧪 [TEST] Probando envío de email de contacto...');
       
       const result = await this.sendContactFormEmail(testData);
       
       if (result.success) {
-        console.log('✅ [TEST] Email de contacto enviado correctamente');
+        logger.log('✅ [TEST] Email de contacto enviado correctamente');
       } else {
         console.error('❌ [TEST] Error en email de contacto:', result.error);
       }
