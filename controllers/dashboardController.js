@@ -2,6 +2,7 @@ import { Planta } from '../models/plantaModel.js';
 import { DatoPlanta } from '../models/datoPlantaModel.js';
 import { Incidencia } from '../models/incidenciaModel.js';
 import { Mantenimiento } from '../models/mantenimientoModel.js';
+import { logger } from "../utils/logger.js";
 
 // ✅ CACHE EN MEMORIA MEJORADO (soporta múltiples usuarios)
 let dashboardCache = {
@@ -15,7 +16,7 @@ const getDashboardCache = (usuarioId, key) => {
   
   if (dashboardCache.data[cacheKey] && 
       (Date.now() - dashboardCache.data[cacheKey].timestamp) < dashboardCache.CACHE_TTL) {
-    console.log('✅ [DASHBOARD CACHE] Usando cache para:', cacheKey);
+    logger.log('✅ [DASHBOARD CACHE] Usando cache para:', cacheKey);
     return dashboardCache.data[cacheKey].data;
   }
   return null;
@@ -27,7 +28,7 @@ const updateDashboardCache = (usuarioId, key, data) => {
     data,
     timestamp: Date.now()
   };
-  console.log('✅ [DASHBOARD CACHE] Actualizado cache para:', cacheKey);
+  logger.log('✅ [DASHBOARD CACHE] Actualizado cache para:', cacheKey);
 };
 
 const clearUserCache = (usuarioId) => {
@@ -36,19 +37,19 @@ const clearUserCache = (usuarioId) => {
       delete dashboardCache.data[key];
     }
   });
-  console.log(`✅ [DASHBOARD CACHE] Cache limpiado para usuario: ${usuarioId}`);
+  logger.log(`✅ [DASHBOARD CACHE] Cache limpiado para usuario: ${usuarioId}`);
 };
 
 const clearAllCache = () => {
   dashboardCache.data = {};
-  console.log('✅ [DASHBOARD CACHE] Cache global limpiado');
+  logger.log('✅ [DASHBOARD CACHE] Cache global limpiado');
 };
 
 export const obtenerMetricas = async (req, res) => {
   try {
     const { filtrosPlanta = {} } = req;
     
-    console.log('📊 [DASHBOARD] Obteniendo métricas - Filtros:', filtrosPlanta);
+    logger.log('📊 [DASHBOARD] Obteniendo métricas - Filtros:', filtrosPlanta);
     
     // ✅ CACHE MEJORADO
     const cachedMetrics = getDashboardCache(req.usuarioId, 'metricas');
@@ -61,7 +62,7 @@ export const obtenerMetricas = async (req, res) => {
       });
     }
 
-    console.log('🔄 [DASHBOARD] Consultando base de datos para métricas...');
+    logger.log('🔄 [DASHBOARD] Consultando base de datos para métricas...');
     
     // ✅ CORREGIDO: Pasar filtros al modelo
     const metricas = await Planta.obtenerMetricasConsolidadas(filtrosPlanta);
@@ -89,7 +90,7 @@ export const obtenerPlantasDashboard = async (req, res) => {
   try {
     const { filtrosPlanta = {} } = req;
     
-    console.log('🏭 [DASHBOARD] Obteniendo plantas para dashboard - Filtros:', filtrosPlanta);
+    logger.log('🏭 [DASHBOARD] Obteniendo plantas para dashboard - Filtros:', filtrosPlanta);
     
     // ✅ CACHE MEJORADO
     const cachedPlantas = getDashboardCache(req.usuarioId, 'plantas');
@@ -102,7 +103,7 @@ export const obtenerPlantasDashboard = async (req, res) => {
       });
     }
 
-    console.log('🔄 [DASHBOARD] Consultando base de datos para plantas...');
+    logger.log('🔄 [DASHBOARD] Consultando base de datos para plantas...');
     
     // ✅ CORREGIDO: Pasar filtros al modelo
     const plantas = await Planta.obtenerPlantasConEstados(filtrosPlanta);
@@ -130,7 +131,7 @@ export const obtenerDashboardCompleto = async (req, res) => {
   try {
     const { filtrosPlanta = {} } = req;
     
-    console.log('🎯 [DASHBOARD] Obteniendo dashboard completo - Filtros:', filtrosPlanta);
+    logger.log('🎯 [DASHBOARD] Obteniendo dashboard completo - Filtros:', filtrosPlanta);
     
     // ✅ CACHE MEJORADO
     const cachedDashboard = getDashboardCache(req.usuarioId, 'completo');
@@ -143,7 +144,7 @@ export const obtenerDashboardCompleto = async (req, res) => {
       });
     }
 
-    console.log('🔄 [DASHBOARD] Consultando base de datos para dashboard completo...');
+    logger.log('🔄 [DASHBOARD] Consultando base de datos para dashboard completo...');
     
     // ✅ USAR LA VERSIÓN SIMPLE DEL MÉTODO DE MÉTRICAS
     const [metricas, plantas, incidenciasRecientes, mantenimientosPendientes] = await Promise.all([
@@ -187,10 +188,10 @@ export const invalidarCacheDashboard = async (req, res) => {
     
     if (usuarioId) {
       clearUserCache(usuarioId);
-      console.log(`🔄 [DASHBOARD] Cache invalidado para usuario: ${usuarioId}`);
+      logger.log(`🔄 [DASHBOARD] Cache invalidado para usuario: ${usuarioId}`);
     } else {
       clearAllCache();
-      console.log('🔄 [DASHBOARD] Cache global invalidado manualmente');
+      logger.log('🔄 [DASHBOARD] Cache global invalidado manualmente');
     }
     
     res.status(200).json({

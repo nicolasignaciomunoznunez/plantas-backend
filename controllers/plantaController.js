@@ -1,5 +1,6 @@
 import { Planta } from "../models/plantaModel.js";
 import { Usuario } from "../models/usuarioModel.js";
+import { logger } from "../utils/logger.js";
 
 export const crearPlanta = async (req, res) => {
     try {
@@ -24,7 +25,7 @@ export const crearPlanta = async (req, res) => {
             planta: nuevaPlanta
         });
     } catch (error) {
-        console.log("Error al crear planta:", error);
+        logger.log("Error al crear planta:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -59,7 +60,7 @@ export const obtenerPlanta = async (req, res) => {
             planta
         });
     } catch (error) {
-        console.log("Error al obtener planta:", error);
+        logger.log("Error al obtener planta:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -72,8 +73,8 @@ export const obtenerPlantas = async (req, res) => {
         const { limite = 50, pagina = 1 } = req.query;
         const { filtrosPlanta = {} } = req;
         
-        console.log('🔍 [CONTROLLER] Filtros aplicados:', filtrosPlanta);
-        console.log('👤 [CONTROLLER] Usuario:', req.usuario?.email, 'Rol:', req.usuario?.rol);
+        logger.log('🔍 [CONTROLLER] Filtros aplicados:', filtrosPlanta);
+        logger.log('👤 [CONTROLLER] Usuario:', req.usuario?.email, 'Rol:', req.usuario?.rol);
         
         // ✅ CORREGIDO: Pasar los filtros al modelo
         const plantas = await Planta.obtenerTodas(limite, pagina, filtrosPlanta);
@@ -87,7 +88,7 @@ export const obtenerPlantas = async (req, res) => {
             }
         });
     } catch (error) {
-        console.log("❌ [CONTROLLER] Error al obtener plantas:", error);
+        logger.log("❌ [CONTROLLER] Error al obtener plantas:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -99,7 +100,7 @@ export const obtenerPlantasCliente = async (req, res) => {
   try {
     const { clienteId } = req.params;
     
-    console.log('🔍 [CONTROLLER] Obteniendo plantas para cliente:', clienteId);
+    logger.log('🔍 [CONTROLLER] Obteniendo plantas para cliente:', clienteId);
     
     // ✅ VERIFICAR: Si el usuario actual es el cliente o tiene permisos
     if (req.usuario.rol === 'cliente' && req.usuarioId !== parseInt(clienteId)) {
@@ -111,7 +112,7 @@ export const obtenerPlantasCliente = async (req, res) => {
     
     const plantas = await Planta.obtenerPorCliente(clienteId);
     
-    console.log('📊 [CONTROLLER] Plantas encontradas:', plantas.length);
+    logger.log('📊 [CONTROLLER] Plantas encontradas:', plantas.length);
     
     res.status(200).json({
       success: true,
@@ -150,7 +151,7 @@ export const actualizarPlanta = async (req, res) => {
             planta: plantaActualizada
         });
     } catch (error) {
-        console.log("Error al actualizar planta:", error);
+        logger.log("Error al actualizar planta:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -162,7 +163,7 @@ export const eliminarPlanta = async (req, res) => {
     try {
         const { id } = req.params;
 
-        console.log('🗑️ Intentando eliminar planta ID:', id);
+        logger.log('🗑️ Intentando eliminar planta ID:', id);
 
         // ✅ VERIFICAR ACCESO ANTES de eliminar
         const tieneAcceso = await Usuario.tieneAccesoAPlanta(req.usuarioId, id);
@@ -183,13 +184,13 @@ export const eliminarPlanta = async (req, res) => {
             });
         }
 
-        console.log('✅ Planta eliminada exitosamente');
+        logger.log('✅ Planta eliminada exitosamente');
         res.status(200).json({
             success: true,
             message: "Planta y todos sus registros relacionados eliminados correctamente"
         });
     } catch (error) {
-        console.log("Error al eliminar planta:", error);
+        logger.log("Error al eliminar planta:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -202,7 +203,7 @@ export const asignarPlantaUsuario = async (req, res) => {
   try {
     const { usuarioId, plantaId, accion } = req.body;
 
-    console.log('🏭 [PLANTA CONTROLLER] Asignando planta:', { usuarioId, plantaId, accion });
+    logger.log('🏭 [PLANTA CONTROLLER] Asignando planta:', { usuarioId, plantaId, accion });
 
     // Verificar permisos
     if (!['superadmin', 'admin'].includes(req.usuario.rol)) {
@@ -317,7 +318,7 @@ export const asignarPlantaUsuario = async (req, res) => {
     });
 
   } catch (error) {
-    console.log("❌ [PLANTA CONTROLLER] Error asignando planta:", error);
+    logger.log("❌ [PLANTA CONTROLLER] Error asignando planta:", error);
     res.status(500).json({
       success: false,
       message: error.message
@@ -332,7 +333,7 @@ export const obtenerPlantasUsuario = async (req, res) => {
     const { usuarioId } = req.params;
     const { filtrosPlanta = {} } = req; // ✅ AGREGAR esto
 
-    console.log('🔍 [PLANTA CONTROLLER] Obteniendo plantas para usuario:', usuarioId);
+    logger.log('🔍 [PLANTA CONTROLLER] Obteniendo plantas para usuario:', usuarioId);
 
     const usuario = await Usuario.buscarPorId(usuarioId);
     if (!usuario) {
@@ -362,7 +363,7 @@ export const obtenerPlantasUsuario = async (req, res) => {
     });
 
   } catch (error) {
-    console.log("❌ [PLANTA CONTROLLER] Error obteniendo plantas usuario:", error);
+    logger.log("❌ [PLANTA CONTROLLER] Error obteniendo plantas usuario:", error);
     res.status(500).json({
       success: false,
       message: error.message
@@ -378,7 +379,7 @@ export const asignarMultiplesTecnicos = async (req, res) => {
     const { id } = req.params;
     const { tecnicosIds } = req.body;
 
-    console.log('👥 [PLANTA CONTROLLER] Asignando múltiples técnicos:', { plantaId: id, tecnicosIds });
+    logger.log('👥 [PLANTA CONTROLLER] Asignando múltiples técnicos:', { plantaId: id, tecnicosIds });
 
     if (!tecnicosIds || !Array.isArray(tecnicosIds)) {
       return res.status(400).json({
@@ -396,7 +397,7 @@ export const asignarMultiplesTecnicos = async (req, res) => {
     });
 
   } catch (error) {
-    console.log("❌ [PLANTA CONTROLLER] Error asignando múltiples técnicos:", error);
+    logger.log("❌ [PLANTA CONTROLLER] Error asignando múltiples técnicos:", error);
     res.status(500).json({
       success: false,
       message: error.message
@@ -410,7 +411,7 @@ export const asignarMultiplesClientes = async (req, res) => {
     const { id } = req.params;
     const { clientesIds } = req.body;
 
-    console.log('👥 [PLANTA CONTROLLER] Asignando múltiples clientes:', { plantaId: id, clientesIds });
+    logger.log('👥 [PLANTA CONTROLLER] Asignando múltiples clientes:', { plantaId: id, clientesIds });
 
     if (!clientesIds || !Array.isArray(clientesIds)) {
       return res.status(400).json({
@@ -439,7 +440,7 @@ export const asignarMultiplesClientes = async (req, res) => {
     });
 
   } catch (error) {
-    console.log("❌ [PLANTA CONTROLLER] Error asignando múltiples clientes:", error);
+    logger.log("❌ [PLANTA CONTROLLER] Error asignando múltiples clientes:", error);
     res.status(500).json({
       success: false,
       message: error.message
@@ -452,7 +453,7 @@ export const obtenerPlantasCompletas = async (req, res) => {
   try {
     const { limite = 50, pagina = 1 } = req.query;
 
-    console.log('🔍 [PLANTA CONTROLLER] Obteniendo todas las plantas completas');
+    logger.log('🔍 [PLANTA CONTROLLER] Obteniendo todas las plantas completas');
 
     const plantas = await Planta.obtenerTodas(limite, pagina);
 
@@ -477,7 +478,7 @@ export const obtenerPlantasCompletas = async (req, res) => {
     });
 
   } catch (error) {
-    console.log("❌ [PLANTA CONTROLLER] Error obteniendo plantas completas:", error);
+    logger.log("❌ [PLANTA CONTROLLER] Error obteniendo plantas completas:", error);
     res.status(500).json({
       success: false,
       message: error.message
@@ -508,7 +509,7 @@ export const obtenerPlantaCompleta = async (req, res) => {
   try {
     const { id } = req.params;
     
-    console.log('🔍 [PLANTA CONTROLLER] Obteniendo planta completa ID:', id);
+    logger.log('🔍 [PLANTA CONTROLLER] Obteniendo planta completa ID:', id);
 
     // ✅ VERIFICAR ACCESO
     const tieneAcceso = await Usuario.tieneAccesoAPlanta(req.usuarioId, id);
@@ -535,7 +536,7 @@ export const obtenerPlantaCompleta = async (req, res) => {
     });
 
   } catch (error) {
-    console.log("❌ [PLANTA CONTROLLER] Error obteniendo planta completa:", error);
+    logger.log("❌ [PLANTA CONTROLLER] Error obteniendo planta completa:", error);
     res.status(500).json({
       success: false,
       message: error.message

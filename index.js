@@ -22,6 +22,7 @@ import dashboardRoutes from "./routes/dashboardRoutes.js";
 
 // ✅ NUEVO: Importar rutas de contacto
 import contactRoutes from "./routes/contactRoutes.js";
+import { logger } from "./utils/logger.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -30,17 +31,17 @@ const app = express();
 const PORT = process.env.PORT || 8080;
 
 // 🔧 DIAGNÓSTICO MEJORADO - AL INICIO
-console.log('🚀 ==========================================');
-console.log('🚀 INFRAEXPERT API - PRODUCCIÓN');
-console.log('🚀 ==========================================');
-console.log('📋 CONFIGURACIÓN CARGADA:');
-console.log(`   PORT: ${PORT}`);
-console.log(`   NODE_ENV: ${process.env.NODE_ENV}`);
-console.log(`   CLIENT_URL: ${process.env.CLIENT_URL}`);
-console.log(`   DB: ${process.env.MYSQLUSER}@${process.env.MYSQLHOST}`);
-console.log(`   DATABASE: ${process.env.MYSQLDATABASE}`);
-console.log(`   CONTACT_EMAIL: ${process.env.CONTACT_EMAIL || 'contactoinfraexpert@gmail.com'}`);
-console.log('🚀 ==========================================');
+logger.log('🚀 ==========================================');
+logger.log('🚀 INFRAEXPERT API - PRODUCCIÓN');
+logger.log('🚀 ==========================================');
+logger.log('📋 CONFIGURACIÓN CARGADA:');
+logger.log(`   PORT: ${PORT}`);
+logger.log(`   NODE_ENV: ${process.env.NODE_ENV}`);
+logger.log(`   CLIENT_URL: ${process.env.CLIENT_URL}`);
+logger.log(`   DB: ${process.env.MYSQLUSER}@${process.env.MYSQLHOST}`);
+logger.log(`   DATABASE: ${process.env.MYSQLDATABASE}`);
+logger.log(`   CONTACT_EMAIL: ${process.env.CONTACT_EMAIL || 'contactoinfraexpert@gmail.com'}`);
+logger.log('🚀 ==========================================');
 
 // ==================== CONFIGURACIÓN CORS CORREGIDA ====================
 const allowedOrigins = [
@@ -66,24 +67,24 @@ const allowedOrigins = [
   'http://infraexpert.vercel.app'
 ];
 
-console.log('🔒 Dominios permitidos por CORS:', allowedOrigins);
+logger.log('🔒 Dominios permitidos por CORS:', allowedOrigins);
 
 // MIDDLEWARE CORS MANUAL - MÁS CONFIABLE
 app.use((req, res, next) => {
   const origin = req.headers.origin;
   
-  console.log(`🌐 [CORS] Request desde origen: ${origin} a ${req.method} ${req.path}`);
+  logger.log(`🌐 [CORS] Request desde origen: ${origin} a ${req.method} ${req.path}`);
   
   // Si el origen está en la lista permitida
   if (origin && allowedOrigins.includes(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
-    console.log(`✅ [CORS] Origen permitido: ${origin}`);
+    logger.log(`✅ [CORS] Origen permitido: ${origin}`);
   } else if (!origin) {
     // Permitir requests sin origen (Postman, curl, etc.)
     res.setHeader('Access-Control-Allow-Origin', '*');
-    console.log(`⚠️ [CORS] Request sin origen, permitiendo acceso`);
+    logger.log(`⚠️ [CORS] Request sin origen, permitiendo acceso`);
   } else {
-    console.log(`❌ [CORS] Origen NO permitido: ${origin}`);
+    logger.log(`❌ [CORS] Origen NO permitido: ${origin}`);
     // Aún permitimos pero logueamos
     res.setHeader('Access-Control-Allow-Origin', '*');
   }
@@ -94,7 +95,7 @@ app.use((req, res, next) => {
   
   // Manejar preflight requests
   if (req.method === 'OPTIONS') {
-    console.log('🛫 [CORS] Preflight request recibida, enviando 200 OK');
+    logger.log('🛫 [CORS] Preflight request recibida, enviando 200 OK');
     return res.status(200).end();
   }
   
@@ -110,7 +111,7 @@ const corsOptions = {
     if (allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {
-      console.log(`❌ [CORS-PKG] Origen bloqueado por paquete cors: ${origin}`);
+      logger.log(`❌ [CORS-PKG] Origen bloqueado por paquete cors: ${origin}`);
       callback(null, true); // Temporalmente permitimos todo
     }
   },
@@ -185,7 +186,7 @@ app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal', '172.26.10.94'])
 
 // ==================== LOGGING MEJORADO ====================
 app.use((req, res, next) => {
-  console.log(`📨 ${req.method} ${req.path} - IP: ${req.ip} - Origin: ${req.headers.origin}`);
+  logger.log(`📨 ${req.method} ${req.path} - IP: ${req.ip} - Origin: ${req.headers.origin}`);
   next();
 });
 
@@ -201,7 +202,7 @@ const staticDirs = [
 staticDirs.forEach(({ route, path: dirPath }) => {
   if (!fs.existsSync(dirPath)) {
     fs.mkdirSync(dirPath, { recursive: true });
-    console.log(`📁 Directorio creado: ${dirPath}`);
+    logger.log(`📁 Directorio creado: ${dirPath}`);
   }
   app.use(route, express.static(dirPath, {
     maxAge: '30d',
@@ -238,7 +239,7 @@ app.get("/api/health", async (req, res) => {
     try {
       emailStatus = await EmailService.testConnection() ? "connected" : "disconnected";
     } catch (emailError) {
-      console.log("⚠️ No se pudo verificar email service:", emailError.message);
+      logger.log("⚠️ No se pudo verificar email service:", emailError.message);
       emailStatus = "service_unavailable";
     }
     
@@ -424,18 +425,18 @@ app.use((err, req, res, next) => {
 
 // ==================== INICIAR SERVIDOR ====================
 app.listen(PORT, '0.0.0.0', async () => {
-  console.log("==========================================");
-  console.log(`🚀 SERVIDOR INICIADO EN PUERTO: ${PORT}`);
-  console.log(`🌍 Ambiente: ${process.env.NODE_ENV}`);
-  console.log(`🔗 URL: http://localhost:${PORT}`);
-  console.log(`🌐 Externa: https://infraexpert.cl`);
-  console.log(`🎯 Frontend: https://infraexpert.vercel.app`);
-  console.log("==========================================");
+  logger.log("==========================================");
+  logger.log(`🚀 SERVIDOR INICIADO EN PUERTO: ${PORT}`);
+  logger.log(`🌍 Ambiente: ${process.env.NODE_ENV}`);
+  logger.log(`🔗 URL: http://localhost:${PORT}`);
+  logger.log(`🌐 Externa: https://infraexpert.cl`);
+  logger.log(`🎯 Frontend: https://infraexpert.vercel.app`);
+  logger.log("==========================================");
   
   // Verificar conexiones
   try {
     const dbConnected = await testConnection();
-    console.log("🗄️  Base de datos:", dbConnected ? "✅ CONECTADA" : "❌ ERROR");
+    logger.log("🗄️  Base de datos:", dbConnected ? "✅ CONECTADA" : "❌ ERROR");
   } catch (error) {
     console.error("❌ Error conectando a DB:", error.message);
   }
@@ -443,17 +444,17 @@ app.listen(PORT, '0.0.0.0', async () => {
   // ✅ NUEVO: Verificar servicio de email
   try {
     const emailTest = await EmailService.testConnection();
-    console.log("📧 Servicio de email:", emailTest ? "✅ CONECTADO" : "❌ ERROR");
+    logger.log("📧 Servicio de email:", emailTest ? "✅ CONECTADO" : "❌ ERROR");
     
     if (emailTest) {
-      console.log(`   📩 Contacto: ${process.env.CONTACT_EMAIL || 'contactoinfraexpert@gmail.com'}`);
+      logger.log(`   📩 Contacto: ${process.env.CONTACT_EMAIL || 'contactoinfraexpert@gmail.com'}`);
     }
   } catch (error) {
     console.error("❌ Error verificando email service:", error.message);
   }
   
-  console.log("📁 Archivos estáticos: ✅ CONFIGURADOS");
-  console.log("🔒 CORS configurado para:", allowedOrigins);
-  console.log("📞 Contacto: POST /api/contact/send");
-  console.log("==========================================");
+  logger.log("📁 Archivos estáticos: ✅ CONFIGURADOS");
+  logger.log("🔒 CORS configurado para:", allowedOrigins);
+  logger.log("📞 Contacto: POST /api/contact/send");
+  logger.log("==========================================");
 });

@@ -1,10 +1,11 @@
 // config/emailConfig.js - ACTUALIZADO
 import EmailService from '../services/BrevoService.js'; // ✅ Importa el nuevo servicio
+import { logger } from "../utils/logger.js";
 
 // Mantén las funciones existentes para compatibilidad
 export const createTransporter = () => {
   // Esta función ya no es necesaria pero la mantenemos
-  console.log('📧 [EMAIL] Usando BrevoService');
+  logger.log('📧 [EMAIL] Usando BrevoService');
   return null; // O puedes mantener la implementación antigua
 };
 

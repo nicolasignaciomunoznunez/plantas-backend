@@ -25,6 +25,7 @@ import {
     handleMulterError,
     preflightMiddleware 
 } from "../middlewares/corsUpload.js";
+import { logger } from "../utils/logger.js";
 
 const router = express.Router();
 
@@ -41,13 +42,13 @@ router.post("/:id/fotos",
     verificarRol(['admin', 'tecnico']), // 2. Verificar permisos
     filtrarPlantasPorRol(),         // 3. Verificar acceso a planta
     (req, res, next) => {           // 4. Multer como función middleware
-        console.log('📤 [MULTER] Procesando archivos...');
+        logger.log('📤 [MULTER] Procesando archivos...');
         uploadMultiple(req, res, (err) => {
             if (err) {
-                console.log('❌ [MULTER] Error:', err.message);
+                logger.log('❌ [MULTER] Error:', err.message);
                 return handleMulterError(err, req, res, next);
             }
-            console.log(`✅ [MULTER] Archivos procesados: ${req.files?.length || 0}`);
+            logger.log(`✅ [MULTER] Archivos procesados: ${req.files?.length || 0}`);
             next();
         });
     },
@@ -161,16 +162,16 @@ router.get("/test/cors", uploadCorsMiddleware, (req, res) => {
 router.post("/test/upload", 
     uploadCorsMiddleware,
     (req, res, next) => {
-        console.log('📤 [TEST MULTER] Procesando archivos de prueba...');
+        logger.log('📤 [TEST MULTER] Procesando archivos de prueba...');
         uploadMultiple(req, res, (err) => {
             if (err) {
-                console.log('❌ [TEST MULTER] Error:', err.message);
+                logger.log('❌ [TEST MULTER] Error:', err.message);
                 return res.status(400).json({
                     success: false,
                     message: `Error en test: ${err.message}`
                 });
             }
-            console.log(`✅ [TEST MULTER] Archivos recibidos: ${req.files?.length || 0}`);
+            logger.log(`✅ [TEST MULTER] Archivos recibidos: ${req.files?.length || 0}`);
             res.json({
                 success: true,
                 message: "Upload test successful",
@@ -186,7 +187,7 @@ router.post("/test/upload",
 
 // Ruta OPTIONS general para todas las demás rutas
 router.options("*", (req, res) => {
-    console.log('🛫 [GLOBAL OPTIONS] Preflight para:', req.path);
+    logger.log('🛫 [GLOBAL OPTIONS] Preflight para:', req.path);
     
     const allowedOrigins = [
         'https://www.infraexpert.cl',

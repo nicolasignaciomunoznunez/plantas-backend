@@ -1,4 +1,5 @@
 import { pool } from "../db/connectDB.js";
+import { logger } from "../utils/logger.js";
 
 export class DatoPlanta {
     constructor(dato) {
@@ -74,7 +75,7 @@ static async obtenerPorPlanta(plantId, limite = 100, pagina = 1) {
         
         const offset = (paginaNum - 1) * limiteNum;
         
-        console.log('🔍 Parámetros finales para MySQL:', { 
+        logger.log('🔍 Parámetros finales para MySQL:', { 
             plantIdNum, 
             limiteNum, 
             offset 
@@ -90,12 +91,12 @@ static async obtenerPorPlanta(plantId, limite = 100, pagina = 1) {
             LIMIT ${limiteNum} OFFSET ${offset}
         `;
         
-        console.log('🔍 Query completa:', query);
+        logger.log('🔍 Query completa:', query);
         
         // ✅ SOLUCIÓN: Solo pasar plantId como parámetro
         const [datos] = await pool.execute(query, [plantIdNum]);
         
-        console.log('✅ Datos encontrados:', datos.length);
+        logger.log('✅ Datos encontrados:', datos.length);
 
         return datos.map(dato => new DatoPlanta(dato));
     } catch (error) {

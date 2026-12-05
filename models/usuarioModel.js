@@ -1,4 +1,5 @@
 import { pool } from "../db/connectDB.js";
+import { logger } from "../utils/logger.js";
 
 export class Usuario {
     constructor(usuario) {
@@ -209,14 +210,14 @@ export class Usuario {
     // Obtener todos los usuarios (para admin) - MÉTODO CORREGIDO
 static async obtenerTodos(limite = 50, pagina = 1, rol = null) {
     try {
-        console.log('🔍 [USUARIO MODEL] obtenerTodos ejecutándose');
+        logger.log('🔍 [USUARIO MODEL] obtenerTodos ejecutándose');
 
         // ✅ VALIDACIÓN Y SANITIZACIÓN DE PARÁMETROS
         const limiteNum = Math.max(1, Math.min(100, parseInt(limite) || 50)); // Máximo 100
         const paginaNum = Math.max(1, parseInt(pagina) || 1);
         const offset = (paginaNum - 1) * limiteNum;
 
-        console.log('🔢 Parámetros sanitizados:', { limiteNum, paginaNum, offset });
+        logger.log('🔢 Parámetros sanitizados:', { limiteNum, paginaNum, offset });
 
         let query = `SELECT id, nombre, email, rol, isVerified, lastLogin, createdAt, updatedAt FROM users WHERE 1=1`;
         const valores = [];
@@ -229,11 +230,11 @@ static async obtenerTodos(limite = 50, pagina = 1, rol = null) {
         // ✅ LIMIT/OFFSET SEGUROS (números validados)
         query += ` ORDER BY createdAt DESC LIMIT ${limiteNum} OFFSET ${offset}`;
 
-        console.log('📝 Query ejecutada:', query);
+        logger.log('📝 Query ejecutada:', query);
         
         const [usuarios] = await pool.execute(query, valores);
         
-        console.log('✅ Usuarios obtenidos correctamente:', usuarios.length);
+        logger.log('✅ Usuarios obtenidos correctamente:', usuarios.length);
         return usuarios.map(usuario => new Usuario(usuario));
     } catch (error) {
         console.error('❌ Error en obtenerTodos:', error);

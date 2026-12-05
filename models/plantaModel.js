@@ -1,4 +1,5 @@
 import { pool } from "../db/connectDB.js";
+import { logger } from "../utils/logger.js";
 
 export class Planta {
     constructor(planta) {
@@ -65,10 +66,10 @@ export class Planta {
             const placeholders = filtros.plantaIds.map(() => '?').join(',');
             whereClause += ` AND p.id IN (${placeholders})`;
             valores.push(...filtros.plantaIds);
-            console.log('🔍 [PLANTA MODEL] Filtro por plantaIds:', filtros.plantaIds);
+            logger.log('🔍 [PLANTA MODEL] Filtro por plantaIds:', filtros.plantaIds);
         }
         
-        console.log('🔍 [PLANTA MODEL] Query con filtros:', { whereClause, valores });
+        logger.log('🔍 [PLANTA MODEL] Query con filtros:', { whereClause, valores });
         
         // ✅ SOLUCIÓN: Usar valores directos para LIMIT y OFFSET
         const query = `
@@ -79,12 +80,12 @@ export class Planta {
             LIMIT ${limiteNum} OFFSET ${offset}
         `;
         
-        console.log('🔍 [PLANTA MODEL] Query final:', query);
-        console.log('🔍 [PLANTA MODEL] Valores:', valores);
+        logger.log('🔍 [PLANTA MODEL] Query final:', query);
+        logger.log('🔍 [PLANTA MODEL] Valores:', valores);
         
         const [plantas] = await pool.execute(query, valores);
         
-        console.log('✅ [PLANTA MODEL] Plantas encontradas:', plantas.length);
+        logger.log('✅ [PLANTA MODEL] Plantas encontradas:', plantas.length);
         return plantas.map(planta => new Planta(planta));
         
     } catch (error) {
@@ -148,7 +149,7 @@ export class Planta {
                 [id]
             );
 
-            console.log('✅ Planta eliminada (con eliminación en cascada)');
+            logger.log('✅ Planta eliminada (con eliminación en cascada)');
             return resultado.affectedRows > 0;
             
         } catch (error) {
@@ -277,7 +278,7 @@ export class Planta {
    
 static async obtenerMetricasConsolidadas(filtros = {}) {
     try {
-        console.log('📊 [PLANTA MODEL] Obteniendo métricas - Filtros:', filtros);
+        logger.log('📊 [PLANTA MODEL] Obteniendo métricas - Filtros:', filtros);
         
         let whereClause = 'WHERE 1=1';
         const valores = [];
@@ -369,7 +370,7 @@ static async contarPlantasConMantenimientos(filtros = {}) {
 
 static async obtenerPlantasConEstados(filtros = {}) {
     try {
-        console.log('🏭 [PLANTA MODEL] Obteniendo plantas con estados - Filtros:', filtros);
+        logger.log('🏭 [PLANTA MODEL] Obteniendo plantas con estados - Filtros:', filtros);
         
         let whereClause = 'WHERE 1=1';
         const valores = [];
@@ -406,12 +407,12 @@ static async obtenerPlantasConEstados(filtros = {}) {
             ORDER BY p.nombre
         `;
 
-        console.log('🔍 [PLANTA MODEL] Query plantas con estados:', query);
-        console.log('🔍 [PLANTA MODEL] Valores:', valores);
+        logger.log('🔍 [PLANTA MODEL] Query plantas con estados:', query);
+        logger.log('🔍 [PLANTA MODEL] Valores:', valores);
         
         const [plantas] = await pool.execute(query, valores);
         
-        console.log('✅ [PLANTA MODEL] Plantas con estados obtenidas:', plantas.length);
+        logger.log('✅ [PLANTA MODEL] Plantas con estados obtenidas:', plantas.length);
         
         return plantas.map(planta => {
             const totalIncidencias = Number(planta.totalIncidencias) || 0;
@@ -444,7 +445,7 @@ static async obtenerPlantasConEstados(filtros = {}) {
 
 static async obtenerResumenDashboard(filtros = {}) {
     try {
-        console.log('🎯 [PLANTA MODEL] Obteniendo resumen dashboard - Filtros:', filtros);
+        logger.log('🎯 [PLANTA MODEL] Obteniendo resumen dashboard - Filtros:', filtros);
         
         let whereClause = 'WHERE 1=1';
         const valores = [];
@@ -471,12 +472,12 @@ static async obtenerResumenDashboard(filtros = {}) {
             LIMIT 10
         `;
 
-        console.log('🔍 [PLANTA MODEL] Query resumen dashboard:', query);
-        console.log('🔍 [PLANTA MODEL] Valores:', valores);
+        logger.log('🔍 [PLANTA MODEL] Query resumen dashboard:', query);
+        logger.log('🔍 [PLANTA MODEL] Valores:', valores);
         
         const [resumen] = await pool.execute(query, valores);
         
-        console.log('✅ [PLANTA MODEL] Resumen dashboard obtenido:', resumen.length);
+        logger.log('✅ [PLANTA MODEL] Resumen dashboard obtenido:', resumen.length);
         
         return resumen.map(item => ({
             id: item.id,

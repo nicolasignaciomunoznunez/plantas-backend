@@ -1,4 +1,5 @@
 import { pool } from "../db/connectDB.js";
+import { logger } from "../utils/logger.js";
 
 export class Mantenimiento {
     constructor(mantenimiento) {
@@ -154,7 +155,7 @@ static async obtenerPorPlanta(plantId, filtros = {}) {
             ORDER BY m.fechaProgramada DESC
         `;
         
-        console.log('🔍 [MANTENIMIENTO MODEL] Query obtenerPorPlanta:', { query, parametros });
+        logger.log('🔍 [MANTENIMIENTO MODEL] Query obtenerPorPlanta:', { query, parametros });
         
         const [mantenimientos] = await pool.execute(query, parametros);
 
@@ -186,7 +187,7 @@ static async obtenerPorTecnico(userId, filtros = {}) {
             ORDER BY m.fechaProgramada DESC
         `;
         
-        console.log('🔍 [MANTENIMIENTO MODEL] Query obtenerPorTecnico:', { query, parametros });
+        logger.log('🔍 [MANTENIMIENTO MODEL] Query obtenerPorTecnico:', { query, parametros });
         
         const [mantenimientos] = await pool.execute(query, parametros);
 
@@ -200,7 +201,7 @@ static async obtenerPorTecnico(userId, filtros = {}) {
 
 static async obtenerTodos({ limite = 50, offset = 0, filtros = {} } = {}) {
     try {
-        console.log('🔍 [MANTENIMIENTO MODEL] Versión CON filtros:', { filtros });
+        logger.log('🔍 [MANTENIMIENTO MODEL] Versión CON filtros:', { filtros });
         
         const limitNum = parseInt(limite) || 50;
         const offsetNum = parseInt(offset) || 0;
@@ -228,11 +229,11 @@ static async obtenerTodos({ limite = 50, offset = 0, filtros = {} } = {}) {
             LIMIT ${limitNum} OFFSET ${offsetNum}
         `;
 
-        console.log('📝 [MANTENIMIENTO MODEL] Query con filtros:', query);
-        console.log('🔍 [MANTENIMIENTO MODEL] Parámetros:', parametros);
+        logger.log('📝 [MANTENIMIENTO MODEL] Query con filtros:', query);
+        logger.log('🔍 [MANTENIMIENTO MODEL] Parámetros:', parametros);
         
         const [mantenimientos] = await pool.execute(query, parametros);
-        console.log('✅ Mantenimientos encontrados:', mantenimientos.length);
+        logger.log('✅ Mantenimientos encontrados:', mantenimientos.length);
 
         // Obtener el total con filtros
         const [totalResult] = await pool.execute(
@@ -327,7 +328,7 @@ static async obtenerTodos({ limite = 50, offset = 0, filtros = {} } = {}) {
             ORDER BY m.fechaProgramada DESC
         `;
         
-        console.log('🔧 [MODEL] Query obtenerPorPlantaYRangoFechas (Mantenimientos):', { 
+        logger.log('🔧 [MODEL] Query obtenerPorPlantaYRangoFechas (Mantenimientos):', { 
             plantId, 
             fechaInicio: fechaInicio.toISOString(), 
             fechaFin: fechaFin.toISOString() 
@@ -335,7 +336,7 @@ static async obtenerTodos({ limite = 50, offset = 0, filtros = {} } = {}) {
         
         const [mantenimientos] = await pool.execute(query, [plantId, fechaInicio, fechaFin]);
         
-        console.log('🔧 [MODEL] Mantenimientos encontrados:', mantenimientos.length);
+        logger.log('🔧 [MODEL] Mantenimientos encontrados:', mantenimientos.length);
         
         return mantenimientos.map(mantenimiento => new Mantenimiento(mantenimiento));
     } catch (error) {
@@ -350,7 +351,7 @@ static async obtenerTodos({ limite = 50, offset = 0, filtros = {} } = {}) {
 ///////////nuevos metodos////////////
 static async obtenerPendientesProximos(limite = 10, filtros = {}) {
     try {
-        console.log('🔧 [MANTENIMIENTO MODEL] Obteniendo pendientes próximos - Filtros:', filtros);
+        logger.log('🔧 [MANTENIMIENTO MODEL] Obteniendo pendientes próximos - Filtros:', filtros);
         
         const limiteNum = Number(limite) || 10;
         
@@ -374,11 +375,11 @@ static async obtenerPendientesProximos(limite = 10, filtros = {}) {
             LIMIT ${limiteNum}
         `;
         
-        console.log('🔍 [MANTENIMIENTO MODEL] Query obtenerPendientesProximos:', { query, parametros });
+        logger.log('🔍 [MANTENIMIENTO MODEL] Query obtenerPendientesProximos:', { query, parametros });
         
         const [mantenimientos] = await pool.execute(query, parametros);
 
-        console.log('✅ [MANTENIMIENTO MODEL] Mantenimientos próximos obtenidos:', mantenimientos.length);
+        logger.log('✅ [MANTENIMIENTO MODEL] Mantenimientos próximos obtenidos:', mantenimientos.length);
         
         return mantenimientos.map(mantenimiento => new Mantenimiento(mantenimiento));
     } catch (error) {
@@ -391,7 +392,7 @@ static async obtenerPendientesProximos(limite = 10, filtros = {}) {
 
 static async obtenerResumenDashboard(filtros = {}) {
     try {
-        console.log('📊 [MANTENIMIENTO MODEL] Obteniendo resumen para dashboard - Filtros:', filtros);
+        logger.log('📊 [MANTENIMIENTO MODEL] Obteniendo resumen para dashboard - Filtros:', filtros);
         
         let whereClause = '';
         const parametros = [];
@@ -429,7 +430,7 @@ static async obtenerResumenDashboard(filtros = {}) {
             LIMIT 5
         `, parametros);
 
-        console.log('✅ [MANTENIMIENTO MODEL] Resumen dashboard obtenido');
+        logger.log('✅ [MANTENIMIENTO MODEL] Resumen dashboard obtenido');
         
         return {
             porEstado: resumen.reduce((acc, item) => {
@@ -447,7 +448,7 @@ static async obtenerResumenDashboard(filtros = {}) {
 
 static async obtenerEstadisticasPorPlanta(filtros = {}) {
     try {
-        console.log('📈 [MANTENIMIENTO MODEL] Obteniendo estadísticas por planta - Filtros:', filtros);
+        logger.log('📈 [MANTENIMIENTO MODEL] Obteniendo estadísticas por planta - Filtros:', filtros);
         
         let whereClause = '';
         const parametros = [];
@@ -476,7 +477,7 @@ static async obtenerEstadisticasPorPlanta(filtros = {}) {
             ORDER BY totalMantenimientos DESC
         `, parametros);
 
-        console.log('✅ [MANTENIMIENTO MODEL] Estadísticas por planta obtenidas');
+        logger.log('✅ [MANTENIMIENTO MODEL] Estadísticas por planta obtenidas');
         
         return estadisticas.map(estadistica => ({
             plantaId: estadistica.id,
@@ -497,7 +498,7 @@ static async obtenerEstadisticasPorPlanta(filtros = {}) {
 
 static async obtenerMantenimientosVencidos(filtros = {}) {
     try {
-        console.log('⚠️ [MANTENIMIENTO MODEL] Obteniendo mantenimientos vencidos - Filtros:', filtros);
+        logger.log('⚠️ [MANTENIMIENTO MODEL] Obteniendo mantenimientos vencidos - Filtros:', filtros);
         
         let whereClause = `WHERE m.estado = 'pendiente' AND m.fechaProgramada < CURDATE()`;
         const parametros = [];
@@ -518,11 +519,11 @@ static async obtenerMantenimientosVencidos(filtros = {}) {
             ORDER BY m.fechaProgramada ASC
         `;
         
-        console.log('🔍 [MANTENIMIENTO MODEL] Query obtenerMantenimientosVencidos:', { query, parametros });
+        logger.log('🔍 [MANTENIMIENTO MODEL] Query obtenerMantenimientosVencidos:', { query, parametros });
         
         const [vencidos] = await pool.execute(query, parametros);
 
-        console.log('✅ [MANTENIMIENTO MODEL] Mantenimientos vencidos obtenidos:', vencidos.length);
+        logger.log('✅ [MANTENIMIENTO MODEL] Mantenimientos vencidos obtenidos:', vencidos.length);
         
         return vencidos.map(mantenimiento => new Mantenimiento(mantenimiento));
         
@@ -587,7 +588,7 @@ static async subirFotos(mantenimientoId, fotosData) {
         const fotosInsertadas = [];
         
         for (const foto of fotosData) {
-            console.log('📸 [MANTENIMIENTO MODEL] Insertando foto:', {
+            logger.log('📸 [MANTENIMIENTO MODEL] Insertando foto:', {
                 mantenimientoId,
                 tipo: foto.tipo,
                 ruta_archivo: foto.ruta_archivo,
@@ -661,7 +662,7 @@ static async completarMantenimiento(id, datosCompletar) {
             checklistCompletado = []
         } = datosCompletar;
         
-        console.log('🔄 [MANTENIMIENTO MODEL] Completando mantenimiento:', { 
+        logger.log('🔄 [MANTENIMIENTO MODEL] Completando mantenimiento:', { 
             id, 
             materialesCount: materiales.length,
             fotosCount: fotos.length,
@@ -680,23 +681,23 @@ static async completarMantenimiento(id, datosCompletar) {
             [resumenTrabajo, id]
         );
 
-        console.log('✅ [MANTENIMIENTO MODEL] Mantenimiento actualizado:', result.affectedRows);
+        logger.log('✅ [MANTENIMIENTO MODEL] Mantenimiento actualizado:', result.affectedRows);
 
         // Agregar materiales si existen
         if (materiales && materiales.length > 0) {
-            console.log('📦 [MANTENIMIENTO MODEL] Agregando materiales:', materiales.length);
+            logger.log('📦 [MANTENIMIENTO MODEL] Agregando materiales:', materiales.length);
             await this.agregarMateriales(id, materiales);
         }
 
         // Agregar fotos si existen
         if (fotos && fotos.length > 0) {
-            console.log('📸 [MANTENIMIENTO MODEL] Agregando fotos:', fotos.length);
+            logger.log('📸 [MANTENIMIENTO MODEL] Agregando fotos:', fotos.length);
             await this.subirFotos(id, fotos);
         }
 
         // Actualizar checklist si existe
         if (checklistCompletado && checklistCompletado.length > 0) {
-            console.log('✅ [MANTENIMIENTO MODEL] Actualizando checklist:', checklistCompletado.length);
+            logger.log('✅ [MANTENIMIENTO MODEL] Actualizando checklist:', checklistCompletado.length);
             for (const item of checklistCompletado) {
                 await this.actualizarItemChecklist(item.id, {
                     completado: item.completado,
@@ -772,7 +773,7 @@ static async eliminarMaterial(materialId) {
 // Iniciar mantenimiento (subir fotos "antes")
 static async iniciarMantenimiento(id, fotosAntes = []) {
     try {
-        console.log('🔄 [MANTENIMIENTO MODEL] Iniciando mantenimiento:', { 
+        logger.log('🔄 [MANTENIMIENTO MODEL] Iniciando mantenimiento:', { 
             id, 
             fotosAntesCount: fotosAntes.length 
         });
@@ -787,7 +788,7 @@ static async iniciarMantenimiento(id, fotosAntes = []) {
 
         // Subir fotos "antes" si existen
         if (fotosAntes && fotosAntes.length > 0) {
-            console.log('📸 [MANTENIMIENTO MODEL] Subiendo fotos "antes":', fotosAntes.length);
+            logger.log('📸 [MANTENIMIENTO MODEL] Subiendo fotos "antes":', fotosAntes.length);
             await this.subirFotos(id, fotosAntes.map(foto => ({
                 ...foto,
                 tipo: 'antes'

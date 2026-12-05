@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import PDFDocument from 'pdfkit';
+import { logger } from "../utils/logger.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,7 +45,7 @@ export const crearIncidencia = async (req, res) => {
             incidencia: nuevaIncidencia
         });
     } catch (error) {
-        console.log("Error al crear incidencia:", error);
+        logger.log("Error al crear incidencia:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -88,7 +89,7 @@ export const obtenerIncidencia = async (req, res) => {
             incidencia
         });
     } catch (error) {
-        console.log("Error al obtener incidencia:", error);
+        logger.log("Error al obtener incidencia:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -101,7 +102,7 @@ export const obtenerIncidencias = async (req, res) => {
         const { limite = 10, pagina = 1 } = req.query;
         const { filtrosPlanta = {} } = req; // ✅ AGREGAR esto
         
-        console.log('🔐 [CONTROLLER] Usuario solicitando incidencias:', {
+        logger.log('🔐 [CONTROLLER] Usuario solicitando incidencias:', {
             usuarioId: req.usuarioId,
             usuario: req.usuario,
             rol: req.usuario?.rol,
@@ -114,7 +115,7 @@ export const obtenerIncidencias = async (req, res) => {
         // ✅ SI ES CLIENTE, SOLO VER SUS PROPIAS INCIDENCIAS
         if (req.usuario?.rol === 'cliente') {
             filtros.userId = req.usuarioId;
-            console.log('👤 [CONTROLLER] Filtrando para cliente - userId:', req.usuarioId);
+            logger.log('👤 [CONTROLLER] Filtrando para cliente - userId:', req.usuarioId);
         }
         // ✅ Técnicos y Admin ven TODAS las incidencias de SUS plantas (filtrosPlanta ya aplicado)
         
@@ -124,7 +125,7 @@ export const obtenerIncidencias = async (req, res) => {
             filtros // ✅ Pasar los filtros combinados al modelo
         );
 
-        console.log('✅ [CONTROLLER] Incidencias devueltas:', incidencias.length, 'para rol:', req.usuario?.rol);
+        logger.log('✅ [CONTROLLER] Incidencias devueltas:', incidencias.length, 'para rol:', req.usuario?.rol);
 
         res.status(200).json({
             success: true,
@@ -137,7 +138,7 @@ export const obtenerIncidencias = async (req, res) => {
             filtro: req.usuario?.rol === 'cliente' ? 'mis_incidencias' : 'plantas_asignadas'
         });
     } catch (error) {
-        console.log("Error al obtener incidencias:", error);
+        logger.log("Error al obtener incidencias:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -150,7 +151,7 @@ export const obtenerIncidenciasPlanta = async (req, res) => {
         const { plantId } = req.params;
         const { filtrosPlanta = {} } = req; // ✅ AGREGAR esto
         
-        console.log('🔐 [CONTROLLER] Usuario solicitando incidencias de planta:', {
+        logger.log('🔐 [CONTROLLER] Usuario solicitando incidencias de planta:', {
             usuarioId: req.usuarioId,
             rol: req.usuario?.rol,
             plantId,
@@ -172,7 +173,7 @@ export const obtenerIncidenciasPlanta = async (req, res) => {
         // ✅ SI ES CLIENTE, SOLO VER SUS INCIDENCIAS EN ESA PLANTA
         if (req.usuario?.rol === 'cliente') {
             filtros.userId = req.usuarioId;
-            console.log('👤 [CONTROLLER] Filtrando para cliente en planta:', filtros);
+            logger.log('👤 [CONTROLLER] Filtrando para cliente en planta:', filtros);
         }
         
         const incidencias = await Incidencia.obtenerPorPlanta(plantId, filtros);
@@ -184,7 +185,7 @@ export const obtenerIncidenciasPlanta = async (req, res) => {
             filtro: req.usuario?.rol === 'cliente' ? 'mis_incidencias' : 'plantas_asignadas'
         });
     } catch (error) {
-        console.log("Error al obtener incidencias de planta:", error);
+        logger.log("Error al obtener incidencias de planta:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -197,7 +198,7 @@ export const obtenerIncidenciasEstado = async (req, res) => {
         const { estado } = req.params;
         const { filtrosPlanta = {} } = req; // ✅ AGREGAR esto
         
-        console.log('🔐 [CONTROLLER] Usuario solicitando incidencias por estado:', {
+        logger.log('🔐 [CONTROLLER] Usuario solicitando incidencias por estado:', {
             usuarioId: req.usuarioId,
             rol: req.usuario?.rol,
             estado,
@@ -209,7 +210,7 @@ export const obtenerIncidenciasEstado = async (req, res) => {
         // ✅ SI ES CLIENTE, SOLO VER SUS INCIDENCIAS EN ESE ESTADO
         if (req.usuario?.rol === 'cliente') {
             filtros.userId = req.usuarioId;
-            console.log('👤 [CONTROLLER] Filtrando para cliente por estado:', filtros);
+            logger.log('👤 [CONTROLLER] Filtrando para cliente por estado:', filtros);
         }
         
         const incidencias = await Incidencia.obtenerPorEstado(estado, filtros);
@@ -221,7 +222,7 @@ export const obtenerIncidenciasEstado = async (req, res) => {
             filtro: req.usuario?.rol === 'cliente' ? 'mis_incidencias' : 'plantas_asignadas'
         });
     } catch (error) {
-        console.log("Error al obtener incidencias por estado:", error);
+        logger.log("Error al obtener incidencias por estado:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -268,7 +269,7 @@ export const actualizarIncidencia = async (req, res) => {
             incidencia: incidenciaActualizada
         });
     } catch (error) {
-        console.log("Error al actualizar incidencia:", error);
+        logger.log("Error al actualizar incidencia:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -304,7 +305,7 @@ export const cambiarEstadoIncidencia = async (req, res) => {
             incidencia: incidenciaActualizada
         });
     } catch (error) {
-        console.log("Error al cambiar estado de incidencia:", error);
+        logger.log("Error al cambiar estado de incidencia:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -338,7 +339,7 @@ export const eliminarIncidencia = async (req, res) => {
             message: "Incidencia eliminada correctamente"
         });
     } catch (error) {
-        console.log("Error al eliminar incidencia:", error);
+        logger.log("Error al eliminar incidencia:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -350,7 +351,7 @@ export const obtenerIncidenciasResumen = async (req, res) => {
   try {
     const { filtrosPlanta = {} } = req; // ✅ AGREGAR esto
     
-    console.log('📊 [INCIDENCIA CONTROLLER] Obteniendo resumen con filtros:', filtrosPlanta);
+    logger.log('📊 [INCIDENCIA CONTROLLER] Obteniendo resumen con filtros:', filtrosPlanta);
     
     // ✅ CORREGIDO: Pasar filtros al modelo
     const resumen = await Incidencia.obtenerResumenDashboard(filtrosPlanta);
@@ -395,7 +396,7 @@ export const subirFotos = async (req, res) => {
                 datos_imagen: imageBuffer // ✅ Mismo nombre que en el modelo
             };
             
-            console.log('📸 [DEBUG] Subiendo foto:', {
+            logger.log('📸 [DEBUG] Subiendo foto:', {
                 tieneBuffer: !!fotoData.datos_imagen,
                 bufferSize: fotoData.datos_imagen?.length,
                 tipo: fotoData.tipo,
@@ -416,7 +417,7 @@ export const subirFotos = async (req, res) => {
         });
 
     } catch (error) {
-        console.log("Error al subir fotos:", error);
+        logger.log("Error al subir fotos:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -455,7 +456,7 @@ export const agregarMateriales = async (req, res) => {
         });
 
     } catch (error) {
-        console.log("Error al agregar materiales:", error);
+        logger.log("Error al agregar materiales:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -498,12 +499,12 @@ export const completarIncidencia = async (req, res) => {
             materiales
         };
 
-        console.log('🔄 [CONTROLLER] Completando incidencia:', { id, datosCompletar });
+        logger.log('🔄 [CONTROLLER] Completando incidencia:', { id, datosCompletar });
 
         // ✅ COMPLETAR LA INCIDENCIA
         const incidenciaCompletada = await Incidencia.completarIncidencia(id, datosCompletar);
 
-        console.log('✅ [CONTROLLER] Incidencia completada exitosamente');
+        logger.log('✅ [CONTROLLER] Incidencia completada exitosamente');
 
         // ✅ RESPUESTA CON OPCIÓN DE PDF
         res.status(200).json({
@@ -520,7 +521,7 @@ export const completarIncidencia = async (req, res) => {
         });
 
     } catch (error) {
-        console.log("❌ Error al completar incidencia:", error);
+        logger.log("❌ Error al completar incidencia:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -566,7 +567,7 @@ export const obtenerIncidenciaCompleta = async (req, res) => {
             incidencia
         });
     } catch (error) {
-        console.log("Error al obtener incidencia completa:", error);
+        logger.log("Error al obtener incidencia completa:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -594,7 +595,7 @@ export const eliminarFoto = async (req, res) => {
         });
 
     } catch (error) {
-        console.log("Error al eliminar foto:", error);
+        logger.log("Error al eliminar foto:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -622,7 +623,7 @@ export const eliminarMaterial = async (req, res) => {
         });
 
     } catch (error) {
-        console.log("Error al eliminar material:", error);
+        logger.log("Error al eliminar material:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -640,8 +641,8 @@ export const generarReportePDF = async (req, res) => {
         const { id } = req.params;
         const { filtrosPlanta = {} } = req;
         
-        console.log('🎯 [PDF] Generando PDF para incidencia:', id);
-        console.log('🔄 [PDF] VERSIÓN FINAL - Con nombre de materiales');
+        logger.log('🎯 [PDF] Generando PDF para incidencia:', id);
+        logger.log('🔄 [PDF] VERSIÓN FINAL - Con nombre de materiales');
 
         // Obtener datos completos
         const incidencia = await Incidencia.buscarCompletaPorId(id);
@@ -669,10 +670,10 @@ export const generarReportePDF = async (req, res) => {
         };
 
         // DEBUG: Verificar estructura de materiales
-        console.log('🔍 [DEBUG] Estructura de materiales recibida:');
+        logger.log('🔍 [DEBUG] Estructura de materiales recibida:');
         if (incidencia.materiales && incidencia.materiales.length > 0) {
             incidencia.materiales.forEach((mat, idx) => {
-                console.log(`  Material ${idx + 1}:`, {
+                logger.log(`  Material ${idx + 1}:`, {
                     objeto_completo: mat,
                     nombre_directo: mat.nombre,
                     materialNombre: mat.materialNombre,
@@ -897,7 +898,7 @@ export const generarReportePDF = async (req, res) => {
                         yPos += 210;
                     }
                 } catch (imageError) {
-                    console.log('❌ Error al procesar imagen:', imageError.message);
+                    logger.log('❌ Error al procesar imagen:', imageError.message);
                     yPos += 210;
                 }
                 
@@ -1096,10 +1097,10 @@ export const generarReportePDF = async (req, res) => {
 
         // FINALIZAR DOCUMENTO
         doc.end();
-        console.log('✅ [PDF] PDF PERFECTO generado - Con nombres de materiales');
+        logger.log('✅ [PDF] PDF PERFECTO generado - Con nombres de materiales');
 
     } catch (error) {
-        console.log('❌ [PDF] ERROR:', error);
+        logger.log('❌ [PDF] ERROR:', error);
         
         if (!res.headersSent) {
             res.status(500).json({

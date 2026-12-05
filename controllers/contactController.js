@@ -1,4 +1,5 @@
 import { EmailService } from '../services/BrevoService.js';
+import { logger } from "../utils/logger.js";
 
 /**
  * Controlador para manejar el formulario de contacto
@@ -10,12 +11,12 @@ export class ContactController {
    */
   static async sendContactMessage(req, res) {
     try {
-      console.log('📋 [CONTACTO] Iniciando procesamiento de mensaje...');
+      logger.log('📋 [CONTACTO] Iniciando procesamiento de mensaje...');
       
       // 1. Obtener y validar datos del cuerpo
       const { name, email, phone, comment } = req.body;
       
-      console.log('📝 Datos recibidos:', { 
+      logger.log('📝 Datos recibidos:', { 
         name: name ? '✓' : '✗', 
         email: email ? '✓' : '✗', 
         phone: phone ? '✓' : '✗',
@@ -24,7 +25,7 @@ export class ContactController {
       
       // 2. Validaciones básicas
       if (!name || !email || !phone || !comment) {
-        console.log('❌ [CONTACTO] Campos faltantes:', {
+        logger.log('❌ [CONTACTO] Campos faltantes:', {
           name: !name,
           email: !email,
           phone: !phone,
@@ -48,7 +49,7 @@ export class ContactController {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       
       if (!emailRegex.test(cleanedEmail)) {
-        console.log('❌ [CONTACTO] Email inválido:', cleanedEmail);
+        logger.log('❌ [CONTACTO] Email inválido:', cleanedEmail);
         return res.status(400).json({
           success: false,
           message: 'Por favor, ingresa un email válido.',
@@ -79,7 +80,7 @@ export class ContactController {
       const cleanForValidation = formattedPhone.replace(/^\+56/, '').replace(/^56/, '');
       
       if (!phoneRegex.test(cleanForValidation)) {
-        console.log('❌ [CONTACTO] Teléfono inválido:', phone, '->', formattedPhone, '->', cleanForValidation);
+        logger.log('❌ [CONTACTO] Teléfono inválido:', phone, '->', formattedPhone, '->', cleanForValidation);
         return res.status(400).json({
           success: false,
           message: 'Por favor, ingresa un número de teléfono chileno válido. Ej: +56 9 1234 5678 o 9 1234 5678',
@@ -97,7 +98,7 @@ export class ContactController {
       // 5. Validar longitud del mensaje
       const cleanedComment = comment.trim();
       if (cleanedComment.length < 10) {
-        console.log('❌ [CONTACTO] Mensaje muy corto:', cleanedComment.length, 'caracteres');
+        logger.log('❌ [CONTACTO] Mensaje muy corto:', cleanedComment.length, 'caracteres');
         return res.status(400).json({
           success: false,
           message: 'El mensaje debe tener al menos 10 caracteres.',
@@ -108,7 +109,7 @@ export class ContactController {
       }
       
       if (cleanedComment.length > 2000) {
-        console.log('❌ [CONTACTO] Mensaje muy largo:', cleanedComment.length, 'caracteres');
+        logger.log('❌ [CONTACTO] Mensaje muy largo:', cleanedComment.length, 'caracteres');
         return res.status(400).json({
           success: false,
           message: 'El mensaje no debe exceder los 2000 caracteres.',
@@ -129,7 +130,7 @@ export class ContactController {
         timestamp: new Date()
       };
       
-      console.log('✅ [CONTACTO] Datos validados y formateados:', {
+      logger.log('✅ [CONTACTO] Datos validados y formateados:', {
         name: contactData.name,
         email: contactData.email,
         phone: contactData.phone,
@@ -138,7 +139,7 @@ export class ContactController {
       });
       
       // 7. Enviar email a la empresa usando BrevoService
-      console.log('📤 [CONTACTO] Enviando email a la empresa...');
+      logger.log('📤 [CONTACTO] Enviando email a la empresa...');
       const emailResult = await EmailService.sendContactFormEmail(contactData);
       
       if (!emailResult.success) {
@@ -146,7 +147,7 @@ export class ContactController {
         
         // Intentar respaldo simple
         try {
-          console.log('⚠️ [CONTACTO] Intentando envío de respaldo...');
+          logger.log('⚠️ [CONTACTO] Intentando envío de respaldo...');
           const backupResult = await EmailService.sendEmail(
             process.env.CONTACT_EMAIL || 'contactoinfraexpert@gmail.com',
             `CONTACTO FALLBACK: ${contactData.name}`,
@@ -154,7 +155,7 @@ export class ContactController {
           );
           
           if (backupResult.success) {
-            console.log('✅ [CONTACTO] Email de respaldo enviado');
+            logger.log('✅ [CONTACTO] Email de respaldo enviado');
           }
         } catch (backupError) {
           console.error('❌ [CONTACTO] Error incluso en respaldo:', backupError.message);
@@ -167,27 +168,27 @@ export class ContactController {
         });
       }
       
-      console.log('✅ [CONTACTO] Email enviado exitosamente a la empresa');
-      console.log('   📧 Message ID:', emailResult.messageId);
+      logger.log('✅ [CONTACTO] Email enviado exitosamente a la empresa');
+      logger.log('   📧 Message ID:', emailResult.messageId);
       
       // 8. Enviar email de confirmación al usuario (opcional pero recomendado)
       let confirmationSent = false;
       try {
-        console.log('📧 [CONTACTO] Enviando confirmación al usuario...');
+        logger.log('📧 [CONTACTO] Enviando confirmación al usuario...');
         const confirmationResult = await EmailService.sendContactConfirmationEmail(contactData);
         
         if (confirmationResult.success) {
           confirmationSent = true;
-          console.log('✅ [CONTACTO] Confirmación enviada al usuario');
+          logger.log('✅ [CONTACTO] Confirmación enviada al usuario');
         } else {
-          console.log('⚠️ [CONTACTO] No se pudo enviar confirmación:', confirmationResult.error);
+          logger.log('⚠️ [CONTACTO] No se pudo enviar confirmación:', confirmationResult.error);
         }
       } catch (confirmationError) {
-        console.log('⚠️ [CONTACTO] Error enviando confirmación:', confirmationError.message);
+        logger.log('⚠️ [CONTACTO] Error enviando confirmación:', confirmationError.message);
       }
       
       // 9. Registrar en consola (podrías guardar en DB aquí si quieres)
-      console.log('📊 [CONTACTO] Mensaje procesado exitosamente:', {
+      logger.log('📊 [CONTACTO] Mensaje procesado exitosamente:', {
         id: emailResult.messageId,
         name: contactData.name,
         email: contactData.email,
@@ -211,7 +212,7 @@ export class ContactController {
         }
       });
       
-      console.log('🎉 [CONTACTO] Proceso completado exitosamente');
+      logger.log('🎉 [CONTACTO] Proceso completado exitosamente');
       
     } catch (error) {
       console.error('❌ [CONTACTO] Error inesperado en el controlador:', error);
@@ -233,7 +234,7 @@ export class ContactController {
    */
   static async testEndpoint(req, res) {
     try {
-      console.log('🧪 [CONTACTO] Test endpoint llamado');
+      logger.log('🧪 [CONTACTO] Test endpoint llamado');
       
       // Probar conexión SMTP
       const smtpTest = await EmailService.testConnection();
@@ -285,7 +286,7 @@ export class ContactController {
     }
     
     try {
-      console.log('🧪 [CONTACTO] Enviando email de prueba...');
+      logger.log('🧪 [CONTACTO] Enviando email de prueba...');
       
       const testData = {
         name: 'Test User',

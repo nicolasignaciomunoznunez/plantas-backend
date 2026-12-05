@@ -1,4 +1,5 @@
 import { pool } from "../db/connectDB.js";
+import { logger } from "../utils/logger.js";
 
 export class Incidencia {
     constructor(incidencia) {
@@ -114,7 +115,7 @@ static async obtenerTodas(limite = 10, pagina = 1, filtros = {}) {
         
         query += ` ORDER BY i.fechaReporte DESC LIMIT ${limiteNum} OFFSET ${offset}`;
         
-        console.log('🔍 [INCIDENCIA MODEL] Query obtenerTodas:', { query, parametros });
+        logger.log('🔍 [INCIDENCIA MODEL] Query obtenerTodas:', { query, parametros });
         
         const [incidencias] = await pool.execute(query, parametros);
         
@@ -150,7 +151,7 @@ static async obtenerTodas(limite = 10, pagina = 1, filtros = {}) {
             
             query += ` ORDER BY i.fechaReporte DESC`;
             
-            console.log('🔍 [MODEL] Query obtenerPorPlanta:', { query, parametros });
+            logger.log('🔍 [MODEL] Query obtenerPorPlanta:', { query, parametros });
             
             const [incidencias] = await pool.execute(query, parametros);
 
@@ -185,7 +186,7 @@ static async obtenerTodas(limite = 10, pagina = 1, filtros = {}) {
             
             query += ` ORDER BY i.fechaReporte DESC`;
             
-            console.log('🔍 [MODEL] Query obtenerPorEstado:', { query, parametros });
+            logger.log('🔍 [MODEL] Query obtenerPorEstado:', { query, parametros });
             
             const [incidencias] = await pool.execute(query, parametros);
 
@@ -275,7 +276,7 @@ static async obtenerPorPlantaYRangoFechas(plantId, fechaInicio, fechaFin) {
         
         const parametros = [plantId, fechaInicio, fechaFin];
         
-        console.log('🔍 [MODEL] Query obtenerPorPlantaYRangoFechas:', { 
+        logger.log('🔍 [MODEL] Query obtenerPorPlantaYRangoFechas:', { 
             query, 
             plantId, 
             fechaInicio: fechaInicio.toISOString(), 
@@ -284,7 +285,7 @@ static async obtenerPorPlantaYRangoFechas(plantId, fechaInicio, fechaFin) {
         
         const [incidencias] = await pool.execute(query, parametros);
 
-        console.log('📊 [MODEL] Incidencias encontradas:', incidencias.length);
+        logger.log('📊 [MODEL] Incidencias encontradas:', incidencias.length);
         
         return incidencias.map(incidencia => new Incidencia(incidencia));
     } catch (error) {
@@ -302,7 +303,7 @@ static async obtenerPorPlantaYRangoFechas(plantId, fechaInicio, fechaFin) {
 
 static async obtenerRecientes(limite = 10, filtros = {}) {
     try {
-        console.log('🔄 [INCIDENCIA MODEL] Obteniendo incidencias recientes - Filtros:', filtros);
+        logger.log('🔄 [INCIDENCIA MODEL] Obteniendo incidencias recientes - Filtros:', filtros);
         
         const limiteNum = Number(limite) || 10;
         
@@ -326,11 +327,11 @@ static async obtenerRecientes(limite = 10, filtros = {}) {
             LIMIT ${limiteNum}
         `;
         
-        console.log('🔍 [INCIDENCIA MODEL] Query obtenerRecientes:', { query, parametros });
+        logger.log('🔍 [INCIDENCIA MODEL] Query obtenerRecientes:', { query, parametros });
         
         const [incidencias] = await pool.execute(query, parametros);
 
-        console.log('✅ [INCIDENCIA MODEL] Incidencias recientes obtenidas:', incidencias.length);
+        logger.log('✅ [INCIDENCIA MODEL] Incidencias recientes obtenidas:', incidencias.length);
         
         return incidencias.map(incidencia => new Incidencia(incidencia));
     } catch (error) {
@@ -341,7 +342,7 @@ static async obtenerRecientes(limite = 10, filtros = {}) {
 
 static async obtenerResumenDashboard(filtros = {}) {
     try {
-        console.log('📊 [INCIDENCIA MODEL] Obteniendo resumen para dashboard - Filtros:', filtros);
+        logger.log('📊 [INCIDENCIA MODEL] Obteniendo resumen para dashboard - Filtros:', filtros);
         
         let whereClause = '';
         const parametros = [];
@@ -377,7 +378,7 @@ static async obtenerResumenDashboard(filtros = {}) {
             LIMIT 5
         `, parametros);
 
-        console.log('✅ [INCIDENCIA MODEL] Resumen dashboard obtenido');
+        logger.log('✅ [INCIDENCIA MODEL] Resumen dashboard obtenido');
         
         return {
             porEstado: resumen.reduce((acc, item) => {
@@ -395,7 +396,7 @@ static async obtenerResumenDashboard(filtros = {}) {
 
 static async obtenerEstadisticasPorPlanta(filtros = {}) {
     try {
-        console.log('📈 [INCIDENCIA MODEL] Obteniendo estadísticas por planta - Filtros:', filtros);
+        logger.log('📈 [INCIDENCIA MODEL] Obteniendo estadísticas por planta - Filtros:', filtros);
         
         let whereClause = '';
         const parametros = [];
@@ -422,7 +423,7 @@ static async obtenerEstadisticasPorPlanta(filtros = {}) {
             ORDER BY totalIncidencias DESC
         `, parametros);
 
-        console.log('✅ [INCIDENCIA MODEL] Estadísticas por planta obtenidas');
+        logger.log('✅ [INCIDENCIA MODEL] Estadísticas por planta obtenidas');
         
         return estadisticas.map(estadistica => ({
             plantaId: estadistica.id,
@@ -488,7 +489,7 @@ static async buscarCompletaPorId(id) {
         const fotosInsertadas = [];
         
         for (const foto of fotosData) {
-            console.log('📸 [MODEL DEBUG] Insertando foto:', {
+            logger.log('📸 [MODEL DEBUG] Insertando foto:', {
                 incidenciaId,
                 tipo: foto.tipo,
                 ruta_archivo: foto.ruta_archivo,
@@ -558,7 +559,7 @@ static async completarIncidencia(id, datosCompletar) {
     try {
         const { resumenTrabajo, materiales = [] } = datosCompletar;
         
-        console.log('🔄 [MODEL] Completando incidencia:', { id, datosCompletar });
+        logger.log('🔄 [MODEL] Completando incidencia:', { id, datosCompletar });
    
         const [result] = await pool.execute(
             `UPDATE incidencias 
@@ -569,11 +570,11 @@ static async completarIncidencia(id, datosCompletar) {
             [resumenTrabajo, id]
         );
 
-        console.log('✅ [MODEL] Incidencia actualizada:', result.affectedRows);
+        logger.log('✅ [MODEL] Incidencia actualizada:', result.affectedRows);
 
         // Agregar materiales si existen
         if (materiales && materiales.length > 0) {
-            console.log('📦 [MODEL] Agregando materiales:', materiales.length);
+            logger.log('📦 [MODEL] Agregando materiales:', materiales.length);
             await this.agregarMateriales(id, materiales);
         }
 

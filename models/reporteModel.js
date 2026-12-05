@@ -1,4 +1,5 @@
 import { pool } from "../db/connectDB.js";
+import { logger } from "../utils/logger.js";
 
 export class Reporte {
     constructor(reporte) {
@@ -20,7 +21,7 @@ export class Reporte {
     // Crear nuevo reporte
 static async crear(datosReporte) {
     try {
-        console.log('📝 Creando reporte con datos:', {
+        logger.log('📝 Creando reporte con datos:', {
             tipo: datosReporte.tipo,
             periodo: datosReporte.periodo
         });
@@ -40,7 +41,7 @@ static async crear(datosReporte) {
         );
 
         const reporteCreado = await this.buscarPorId(resultado.insertId);
-        console.log('✅ Reporte creado en BD:', {
+        logger.log('✅ Reporte creado en BD:', {
             id: reporteCreado.id,
             tipo: reporteCreado.tipo,
             periodo: reporteCreado.periodo
@@ -77,12 +78,12 @@ static async buscarPorId(id, filtros = {}) {
         // ✅ NUEVO: Verificar acceso al reporte
         if (filtros.plantaIds && filtros.plantaIds.length > 0) {
             if (!filtros.plantaIds.includes(reporte.plantId)) {
-                console.log('🚫 [REPORTE MODEL] Usuario sin acceso a este reporte');
+                logger.log('🚫 [REPORTE MODEL] Usuario sin acceso a este reporte');
                 return null; // O podrías lanzar un error
             }
         }
 
-        console.log('✅ [REPORTE MODEL] Reporte encontrado con acceso verificado');
+        logger.log('✅ [REPORTE MODEL] Reporte encontrado con acceso verificado');
         return reporte;
     } catch (error) {
         throw new Error(`Error al buscar reporte por ID: ${error.message}`);
@@ -92,7 +93,7 @@ static async buscarPorId(id, filtros = {}) {
   // En reporteModel.js - MÉTODO CORREGIDO
 static async obtenerTodos(limite = 10, pagina = 1, filtros = {}) {
     try {
-        console.log('🔍 [REPORTE MODEL] Parámetros recibidos:', { limite, pagina, filtros });
+        logger.log('🔍 [REPORTE MODEL] Parámetros recibidos:', { limite, pagina, filtros });
         
         const limitNum = Number(limite) || 10;
         const paginaNum = Number(pagina) || 1;
@@ -118,12 +119,12 @@ static async obtenerTodos(limite = 10, pagina = 1, filtros = {}) {
             LIMIT ${limitNum} OFFSET ${offsetNum}
         `;
 
-        console.log('📝 [REPORTE MODEL] Query con filtros:', query);
-        console.log('🔍 [REPORTE MODEL] Parámetros:', parametros);
+        logger.log('📝 [REPORTE MODEL] Query con filtros:', query);
+        logger.log('🔍 [REPORTE MODEL] Parámetros:', parametros);
 
         const [reportes] = await pool.execute(query, parametros);
 
-        console.log('✅ [REPORTE MODEL] Reportes encontrados:', reportes.length);
+        logger.log('✅ [REPORTE MODEL] Reportes encontrados:', reportes.length);
 
         return reportes.map(reporte => new Reporte(reporte));
     } catch (error) {
@@ -139,7 +140,7 @@ static async obtenerPorPlanta(plantId, filtros = {}) {
         if (filtros.plantaIds && filtros.plantaIds.length > 0) {
             if (!filtros.plantaIds.includes(parseInt(plantId))) {
                 // El usuario no tiene acceso a esta planta
-                console.log('🚫 [REPORTE MODEL] Usuario sin acceso a planta:', plantId);
+                logger.log('🚫 [REPORTE MODEL] Usuario sin acceso a planta:', plantId);
                 return [];
             }
         }
@@ -154,7 +155,7 @@ static async obtenerPorPlanta(plantId, filtros = {}) {
             [plantId]
         );
 
-        console.log('✅ [REPORTE MODEL] Reportes por planta encontrados:', reportes.length);
+        logger.log('✅ [REPORTE MODEL] Reportes por planta encontrados:', reportes.length);
         
         return reportes.map(reporte => new Reporte(reporte));
     } catch (error) {
@@ -184,11 +185,11 @@ static async obtenerPorUsuario(usuarioId, filtros = {}) {
             ORDER BY r.fecha DESC
         `;
         
-        console.log('🔍 [REPORTE MODEL] Query obtenerPorUsuario:', { query, parametros });
+        logger.log('🔍 [REPORTE MODEL] Query obtenerPorUsuario:', { query, parametros });
         
         const [reportes] = await pool.execute(query, parametros);
 
-        console.log('✅ [REPORTE MODEL] Reportes por usuario encontrados:', reportes.length);
+        logger.log('✅ [REPORTE MODEL] Reportes por usuario encontrados:', reportes.length);
         
         return reportes.map(reporte => new Reporte(reporte));
     } catch (error) {
@@ -281,7 +282,7 @@ static async obtenerDatosCompletosReporte(plantId, periodo = 'mensual', filtros 
             [plantId, fechaInicio, fechaFin]
         );
 
-        console.log('✅ [REPORTE MODEL] Datos completos obtenidos para planta:', plantId);
+        logger.log('✅ [REPORTE MODEL] Datos completos obtenidos para planta:', plantId);
         
         return {
             planta: plantas[0],

@@ -1,13 +1,14 @@
 import { Usuario } from "../models/usuarioModel.js";
+import { logger } from "../utils/logger.js";
 
 // ✅ CORREGIDO: Usando la tabla usuario_plantas
 export const filtrarPlantasPorRol = () => {
   return async (req, res, next) => {
     try {
-      console.log('🔍 [FILTER MIDDLEWARE] Iniciando - usuarioId:', req.usuarioId);
+      logger.log('🔍 [FILTER MIDDLEWARE] Iniciando - usuarioId:', req.usuarioId);
       
       if (!req.usuarioId) {
-        console.log('🔍 [FILTER MIDDLEWARE] Sin usuario - sin filtros');
+        logger.log('🔍 [FILTER MIDDLEWARE] Sin usuario - sin filtros');
         req.filtrosPlanta = {};
         return next();
       }
@@ -26,7 +27,7 @@ export const filtrarPlantasPorRol = () => {
       switch (usuario.rol) {
         case 'superadmin':
           // Sin filtros - ve todo
-          console.log('👑 [SUPERADMIN] Acceso total a todas las plantas');
+          logger.log('👑 [SUPERADMIN] Acceso total a todas las plantas');
           break;
           
         case 'admin':
@@ -34,25 +35,25 @@ export const filtrarPlantasPorRol = () => {
           // ✅ CORREGIDO: Obtener plantas desde usuario_plantas
           const plantasAdminTecnico = await Usuario.obtenerPlantaIdsAsignadas(usuario.id);
           req.filtrosPlanta.plantaIds = plantasAdminTecnico;
-          console.log(`🔧 [${usuario.rol.toUpperCase()}] Plantas asignadas:`, plantasAdminTecnico);
+          logger.log(`🔧 [${usuario.rol.toUpperCase()}] Plantas asignadas:`, plantasAdminTecnico);
           break;
           
         case 'cliente':
           // ✅ CORREGIDO: Obtener plantas desde usuario_plantas
           const plantasCliente = await Usuario.obtenerPlantaIdsAsignadas(usuario.id);
           req.filtrosPlanta.plantaIds = plantasCliente;
-          console.log(`👤 [CLIENTE] Plantas asignadas:`, plantasCliente);
+          logger.log(`👤 [CLIENTE] Plantas asignadas:`, plantasCliente);
           break;
           
         default:
           req.filtrosPlanta.plantaIds = [];
       }
 
-      console.log(`🔍 [FILTRO FINAL] Usuario ${usuario.rol} - Filtros:`, req.filtrosPlanta);
+      logger.log(`🔍 [FILTRO FINAL] Usuario ${usuario.rol} - Filtros:`, req.filtrosPlanta);
       next();
       
     } catch (error) {
-      console.log("Error en filtrado por rol:", error);
+      logger.log("Error en filtrado por rol:", error);
       res.status(500).json({
         success: false,
         message: "Error del servidor en filtrado de permisos."
@@ -82,10 +83,10 @@ export const prevenirCreacionPlantas = () => {
         });
       }
 
-      console.log(`✅ [CREACIÓN PLANTA] Permiso concedido para: ${usuario.rol}`);
+      logger.log(`✅ [CREACIÓN PLANTA] Permiso concedido para: ${usuario.rol}`);
       next();
     } catch (error) {
-      console.log("Error en verificación de creación de plantas:", error);
+      logger.log("Error en verificación de creación de plantas:", error);
       res.status(500).json({
         success: false,
         message: "Error del servidor en verificación de permisos."

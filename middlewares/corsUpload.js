@@ -2,6 +2,7 @@
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
+import { logger } from "../utils/logger.js";
 
 // Configuración de multer
 const storage = multer.diskStorage({
@@ -40,10 +41,10 @@ export const uploadMultiple = multer({
 
 // MIDDLEWARE CORS CORREGIDO - SE EJECUTA ANTES DE MULTER
 export const uploadCorsMiddleware = (req, res, next) => {
-    console.log('🔧 [UPLOAD CORS FIXED] Iniciando middleware CORS para uploads');
-    console.log(`🌐 Origen: ${req.headers.origin}`);
-    console.log(`📤 Ruta: ${req.path}`);
-    console.log(`🔧 Método: ${req.method}`);
+    logger.log('🔧 [UPLOAD CORS FIXED] Iniciando middleware CORS para uploads');
+    logger.log(`🌐 Origen: ${req.headers.origin}`);
+    logger.log(`📤 Ruta: ${req.path}`);
+    logger.log(`🔧 Método: ${req.method}`);
     
     // Configurar CORS MANUALMENTE - CRÍTICO
     const allowedOrigins = [
@@ -60,9 +61,9 @@ export const uploadCorsMiddleware = (req, res, next) => {
     // IMPORTANTE: Usar setHeader() no header()
     if (origin && allowedOrigins.includes(origin)) {
         res.setHeader('Access-Control-Allow-Origin', origin);
-        console.log(`✅ [UPLOAD CORS] Origen permitido: ${origin}`);
+        logger.log(`✅ [UPLOAD CORS] Origen permitido: ${origin}`);
     } else if (origin) {
-        console.log(`⚠️ [UPLOAD CORS] Origen no en lista pero permitiendo: ${origin}`);
+        logger.log(`⚠️ [UPLOAD CORS] Origen no en lista pero permitiendo: ${origin}`);
         res.setHeader('Access-Control-Allow-Origin', origin);
     }
     
@@ -79,24 +80,24 @@ export const uploadCorsMiddleware = (req, res, next) => {
     
     // Manejar preflight requests
     if (req.method === 'OPTIONS') {
-        console.log('🛫 [UPLOAD CORS] Preflight request, enviando 200 OK');
+        logger.log('🛫 [UPLOAD CORS] Preflight request, enviando 200 OK');
         return res.status(200).end();
     }
     
-    console.log('✅ [UPLOAD CORS] Headers CORS configurados, pasando a multer');
+    logger.log('✅ [UPLOAD CORS] Headers CORS configurados, pasando a multer');
     next();
 };
 
 // Middleware para manejar errors de multer
 export const handleMulterError = (err, req, res, next) => {
     if (err instanceof multer.MulterError) {
-        console.log('❌ [UPLOAD ERROR] Error de Multer:', err.message);
+        logger.log('❌ [UPLOAD ERROR] Error de Multer:', err.message);
         return res.status(400).json({
             success: false,
             message: `Error al subir archivo: ${err.message}`
         });
     } else if (err) {
-        console.log('❌ [UPLOAD ERROR] Error general:', err.message);
+        logger.log('❌ [UPLOAD ERROR] Error general:', err.message);
         return res.status(400).json({
             success: false,
             message: err.message
@@ -107,7 +108,7 @@ export const handleMulterError = (err, req, res, next) => {
 
 // Middleware para preflight requests
 export const preflightMiddleware = (req, res) => {
-    console.log('🛫 [PREFLIGHT] Request OPTIONS para:', req.path);
+    logger.log('🛫 [PREFLIGHT] Request OPTIONS para:', req.path);
     
     const allowedOrigins = [
         'https://www.infraexpert.cl',

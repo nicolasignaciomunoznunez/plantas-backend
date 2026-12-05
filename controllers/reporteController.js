@@ -6,6 +6,7 @@ import { Mantenimiento } from "../models/mantenimientoModel.js";
 import { Usuario } from "../models/usuarioModel.js"; 
 
 import PDFDocument from 'pdfkit'; 
+import { logger } from "../utils/logger.js";
 
 export const crearReporte = async (req, res) => {
     try {
@@ -13,7 +14,7 @@ export const crearReporte = async (req, res) => {
         const generadoPor = req.usuarioId;
 
         // ✅ DEBUG: Ver qué llega del frontend
-        console.log('📥 Datos recibidos en backend:', {
+        logger.log('📥 Datos recibidos en backend:', {
             plantId, 
             tipo,           // ← ¿Qué valor tiene?
             periodo,        // ← ¿Qué valor tiene?
@@ -40,7 +41,7 @@ export const crearReporte = async (req, res) => {
             fecha: new Date()
         });
 
-        console.log('✅ Reporte creado:', {
+        logger.log('✅ Reporte creado:', {
             id: nuevoReporte.id,
             tipo: nuevoReporte.tipo,
             periodo: nuevoReporte.periodo
@@ -52,7 +53,7 @@ export const crearReporte = async (req, res) => {
             reporte: nuevoReporte
         });
     } catch (error) {
-        console.log("Error al crear reporte:", error);
+        logger.log("Error al crear reporte:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -77,7 +78,7 @@ export const obtenerReporte = async (req, res) => {
             reporte
         });
     } catch (error) {
-        console.log("Error al obtener reporte:", error);
+        logger.log("Error al obtener reporte:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -89,7 +90,7 @@ export const obtenerReportes = async (req, res) => {
     try {
         const { limite = 10, pagina = 1 } = req.query;
         
-        console.log('🔍 [REPORTE CONTROLLER] Parámetros query:', { 
+        logger.log('🔍 [REPORTE CONTROLLER] Parámetros query:', { 
             limite, 
             pagina,
             tipoLimite: typeof limite,
@@ -100,7 +101,7 @@ export const obtenerReportes = async (req, res) => {
         const limitNum = parseInt(limite) || 10;
         const paginaNum = parseInt(pagina) || 1;
 
-        console.log('🔢 [REPORTE CONTROLLER] Parámetros numéricos:', { limitNum, paginaNum });
+        logger.log('🔢 [REPORTE CONTROLLER] Parámetros numéricos:', { limitNum, paginaNum });
 
         const reportes = await Reporte.obtenerTodos(limitNum, paginaNum);
 
@@ -113,7 +114,7 @@ export const obtenerReportes = async (req, res) => {
             }
         });
     } catch (error) {
-        console.log("Error al obtener reportes:", error);
+        logger.log("Error al obtener reportes:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -131,7 +132,7 @@ export const obtenerReportesPlanta = async (req, res) => {
             reportes
         });
     } catch (error) {
-        console.log("Error al obtener reportes de planta:", error);
+        logger.log("Error al obtener reportes de planta:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -149,7 +150,7 @@ export const obtenerReportesUsuario = async (req, res) => {
             reportes
         });
     } catch (error) {
-        console.log("Error al obtener reportes del usuario:", error);
+        logger.log("Error al obtener reportes del usuario:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -174,7 +175,7 @@ export const eliminarReporte = async (req, res) => {
             message: "Reporte eliminado correctamente"
         });
     } catch (error) {
-        console.log("Error al eliminar reporte:", error);
+        logger.log("Error al eliminar reporte:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -245,7 +246,7 @@ switch(reporte.periodo) {
 
 
         // ✅ OBTENER DATOS FILTRADOS - VERSIÓN CORREGIDA
-        console.log('🔍 BUSCANDO DATOS PARA REPORTE:', {
+        logger.log('🔍 BUSCANDO DATOS PARA REPORTE:', {
             plantId: reporte.plantId,
             tipo: reporte.tipo,
             periodo: reporte.periodo,
@@ -279,7 +280,7 @@ switch(reporte.periodo) {
         datosFiltrados.metricas = await obtenerMetricasTecnicas(reporte.plantId, fechaInicio, fechaFin);
     }
 
-    console.log('📊 DATOS OBTENIDOS PARA PDF:', {
+    logger.log('📊 DATOS OBTENIDOS PARA PDF:', {
         totalIncidencias: datosFiltrados.incidencias.length,
         totalMantenimientos: datosFiltrados.mantenimientos.length,
         tieneMetricas: !!datosFiltrados.metricas,
@@ -337,7 +338,7 @@ switch(reporte.periodo) {
         doc.end();
 
     } catch (error) {
-        console.log("Error al generar PDF:", error);
+        logger.log("Error al generar PDF:", error);
         res.status(500).json({
             success: false,
             message: error.message

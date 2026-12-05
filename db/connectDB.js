@@ -1,5 +1,6 @@
 
 import mysql from 'mysql2/promise';
+import { logger } from "../utils/logger.js";
 
 const dbConfig = {
     host: process.env.MYSQLHOST || 'localhost',
@@ -13,10 +14,10 @@ const dbConfig = {
     queueLimit: 0
 };
 
-console.log('🔧 CONFIGURACIÓN RAILWAY MYSQL:');
-console.log('   Host:', dbConfig.host);
-console.log('   Database:', dbConfig.database);
-console.log('   User:', dbConfig.user);
+logger.log('🔧 CONFIGURACIÓN RAILWAY MYSQL:');
+logger.log('   Host:', dbConfig.host);
+logger.log('   Database:', dbConfig.database);
+logger.log('   User:', dbConfig.user);
 
 const pool = mysql.createPool(dbConfig);
 
@@ -24,7 +25,7 @@ export const testConnection = async () => {
     let connection;
     try {
         connection = await pool.getConnection();
-        console.log('🎉 ¡CONEXIÓN  MYSQL EXITOSA!');
+        logger.log('🎉 ¡CONEXIÓN  MYSQL EXITOSA!');
         
         // Verificar tablas
         const [tables] = await connection.execute(`
@@ -33,9 +34,9 @@ export const testConnection = async () => {
             WHERE TABLE_SCHEMA = '${dbConfig.database}'
         `);
         
-        console.log('📊 Tablas migradas:', tables.length);
+        logger.log('📊 Tablas migradas:', tables.length);
         tables.forEach(table => {
-            console.log(`   ✅ ${table.TABLE_NAME}`);
+            logger.log(`   ✅ ${table.TABLE_NAME}`);
         });
         
         return true;

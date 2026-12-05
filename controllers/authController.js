@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { generarTokenYEstablecerCookie } from "../utils/generarTokenYEstablecerCookie.js";
 import  EmailService  from "../services/BrevoService.js";
 import { Usuario } from "../models/usuarioModel.js";
+import { logger } from "../utils/logger.js";
 
 export const registrar = async (req, res) => {
   const { email, password, nombre, rol } = req.body;
@@ -24,7 +25,7 @@ export const registrar = async (req, res) => {
     }
 
     const usuarioYaExiste = await Usuario.buscarPorEmail(email);
-    console.log("Verificando si usuario existe:", usuarioYaExiste);
+    logger.log("Verificando si usuario existe:", usuarioYaExiste);
 
     if (usuarioYaExiste) {
       return res.status(400).json({ success: false, message: "El usuario ya existe" });
@@ -74,7 +75,7 @@ export const registrar = async (req, res) => {
       token: token,
     });
   } catch (error) {
-    console.log("Error en registro:", error);
+    logger.log("Error en registro:", error);
     if (error.message.includes('ER_DUP_ENTRY') || error.message.includes('El email ya está registrado')) {
       return res.status(400).json({ success: false, message: "El usuario ya existe" });
     }
@@ -85,7 +86,7 @@ export const registrar = async (req, res) => {
 export const verificarEmail = async (req, res) => {
   const { code } = req.body;
   
-  console.log('📧 Código recibido en backend:', code);
+  logger.log('📧 Código recibido en backend:', code);
   
   try {
     if (!code) {
@@ -116,7 +117,7 @@ export const verificarEmail = async (req, res) => {
       usuario: usuarioActualizado
     });
   } catch (error) {
-    console.log("Error en la verificación del email:", error);
+    logger.log("Error en la verificación del email:", error);
     res.status(500).json({ success: false, message: "Error del servidor" });
   }
 };
@@ -184,7 +185,7 @@ export const iniciarSesion = async (req, res) => {
       token: token,
     });
   } catch (error) {
-    console.log("Error al iniciar sesión:", error);
+    logger.log("Error al iniciar sesión:", error);
     res.status(400).json({ 
       success: false, 
       message: "Error del servidor" 
@@ -234,7 +235,7 @@ export const olvideContraseña = async (req, res) => {
       message: "Si el email existe, se enviarán instrucciones para restablecer la contraseña" 
     });
   } catch (error) {
-    console.log("Error en olvideContraseña:", error);
+    logger.log("Error en olvideContraseña:", error);
     res.status(400).json({ 
       success: false, 
       message: "Error del servidor" 
@@ -274,7 +275,7 @@ export const restablecerContraseña = async (req, res) => {
       message: "Contraseña restablecida exitosamente" 
     });
   } catch (error) {
-    console.log("Error en restablecerContraseña:", error);
+    logger.log("Error en restablecerContraseña:", error);
     res.status(400).json({ 
       success: false, 
       message: "Error del servidor" 
@@ -284,10 +285,10 @@ export const restablecerContraseña = async (req, res) => {
 
 export const verificarAutenticacion = async (req, res) => {
   try {
-    console.log('🔐 [AUTH CONTROLLER] Verificando autenticación - usuarioId:', req.usuarioId);
+    logger.log('🔐 [AUTH CONTROLLER] Verificando autenticación - usuarioId:', req.usuarioId);
     
     if (!req.usuarioId) {
-      console.log('❌ [AUTH CONTROLLER] Usuario NO autenticado');
+      logger.log('❌ [AUTH CONTROLLER] Usuario NO autenticado');
       return res.status(200).json({ 
         success: false, 
         message: "No autenticado",
@@ -299,7 +300,7 @@ export const verificarAutenticacion = async (req, res) => {
     const usuarioActual = await Usuario.buscarPorId(req.usuarioId);
     
     if (!usuarioActual) {
-      console.log('❌ [AUTH CONTROLLER] Usuario no encontrado en BD');
+      logger.log('❌ [AUTH CONTROLLER] Usuario no encontrado en BD');
       return res.status(200).json({ 
         success: false, 
         message: "Usuario no encontrado",
@@ -307,7 +308,7 @@ export const verificarAutenticacion = async (req, res) => {
       });
     }
 
-    console.log('🔐 [AUTH CONTROLLER] Usuario de BD:', {
+    logger.log('🔐 [AUTH CONTROLLER] Usuario de BD:', {
       id: usuarioActual.id,
       email: usuarioActual.email,
       rol: usuarioActual.rol // ← Este es el rol REAL de la base de datos
@@ -324,13 +325,13 @@ export const verificarAutenticacion = async (req, res) => {
       actualizadoEn: usuarioActual.actualizadoEn || usuarioActual.updatedAt
     };
 
-    console.log('✅ [AUTH CONTROLLER] Usuario autenticado:', usuarioSinContraseña.email, 'Rol:', usuarioSinContraseña.rol);
+    logger.log('✅ [AUTH CONTROLLER] Usuario autenticado:', usuarioSinContraseña.email, 'Rol:', usuarioSinContraseña.rol);
     res.status(200).json({ 
       success: true, 
       usuario: usuarioSinContraseña 
     });
   } catch (error) {
-    console.log("Error en verificarAutenticacion:", error);
+    logger.log("Error en verificarAutenticacion:", error);
     res.status(200).json({ 
       success: false, 
       message: "Error de autenticación",
@@ -341,7 +342,7 @@ export const verificarAutenticacion = async (req, res) => {
 
 export const obtenerPerfil = async (req, res) => {
   try {
-    console.log('🔄 [AUTH CONTROLLER] Obteniendo perfil usuario:', req.usuarioId);
+    logger.log('🔄 [AUTH CONTROLLER] Obteniendo perfil usuario:', req.usuarioId);
     
     const usuario = await Usuario.buscarPorId(req.usuarioId);
     
@@ -366,7 +367,7 @@ export const obtenerPerfil = async (req, res) => {
       }
     });
   } catch (error) {
-    console.log("❌ [AUTH CONTROLLER] Error en obtenerPerfil:", error);
+    logger.log("❌ [AUTH CONTROLLER] Error en obtenerPerfil:", error);
     res.status(500).json({ 
       success: false, 
       message: "Error del servidor" 
@@ -388,7 +389,7 @@ export const obtenerTodosLosUsuarios = async (req, res) => {
       }
     });
   } catch (error) {
-    console.log("Error al obtener usuarios:", error);
+    logger.log("Error al obtener usuarios:", error);
     res.status(500).json({
       success: false,
       message: error.message
@@ -399,7 +400,7 @@ export const obtenerTodosLosUsuarios = async (req, res) => {
 export const actualizarPerfil = async (req, res) => {
   try {
     const { nombre, email } = req.body;
-    console.log('🔄 [AUTH CONTROLLER] Actualizando perfil usuario:', req.usuarioId);
+    logger.log('🔄 [AUTH CONTROLLER] Actualizando perfil usuario:', req.usuarioId);
     
     if (!nombre || !email) {
       return res.status(400).json({ 
@@ -428,7 +429,7 @@ export const actualizarPerfil = async (req, res) => {
       }
     });
   } catch (error) {
-    console.log("❌ [AUTH CONTROLLER] Error en actualizarPerfil:", error);
+    logger.log("❌ [AUTH CONTROLLER] Error en actualizarPerfil:", error);
     res.status(500).json({ 
       success: false, 
       message: error.message 
@@ -439,10 +440,10 @@ export const actualizarPerfil = async (req, res) => {
 export const cambiarContraseña = async (req, res) => {
   try {
     const { contraseñaActual, nuevaContraseña } = req.body;
-    console.log('🔄 [AUTH CONTROLLER] Cambiando contraseña usuario:', req.usuarioId);
+    logger.log('🔄 [AUTH CONTROLLER] Cambiando contraseña usuario:', req.usuarioId);
     
     if (!contraseñaActual || !nuevaContraseña) {
-      console.log('❌ [AUTH CONTROLLER] Campos faltantes');
+      logger.log('❌ [AUTH CONTROLLER] Campos faltantes');
       return res.status(400).json({ 
         success: false, 
         message: "Todos los campos son requeridos" 
@@ -459,35 +460,35 @@ export const cambiarContraseña = async (req, res) => {
     const usuario = await Usuario.buscarPorId(req.usuarioId);
     
     if (!usuario) {
-      console.log('❌ [AUTH CONTROLLER] Usuario no encontrado');
+      logger.log('❌ [AUTH CONTROLLER] Usuario no encontrado');
       return res.status(404).json({ 
         success: false, 
         message: "Usuario no encontrado" 
       });
     }
 
-    console.log('🔑 [AUTH CONTROLLER] Verificando contraseña actual...');
+    logger.log('🔑 [AUTH CONTROLLER] Verificando contraseña actual...');
     const esContraseñaValida = await bcryptjs.compare(contraseñaActual, usuario.password_hash);
     
     if (!esContraseñaValida) {
-      console.log('❌ [AUTH CONTROLLER] Contraseña actual incorrecta');
+      logger.log('❌ [AUTH CONTROLLER] Contraseña actual incorrecta');
       return res.status(400).json({ 
         success: false, 
         message: "La contraseña actual es incorrecta" 
       });
     }
 
-    console.log('🔑 [AUTH CONTROLLER] Hasheando nueva contraseña...');
+    logger.log('🔑 [AUTH CONTROLLER] Hasheando nueva contraseña...');
     const nuevaContraseñaHasheada = await bcryptjs.hash(nuevaContraseña, 10);
     await Usuario.actualizarContraseña(req.usuarioId, nuevaContraseñaHasheada);
 
-    console.log('✅ [AUTH CONTROLLER] Contraseña cambiada exitosamente');
+    logger.log('✅ [AUTH CONTROLLER] Contraseña cambiada exitosamente');
     res.status(200).json({
       success: true,
       message: "Contraseña actualizada correctamente"
     });
   } catch (error) {
-    console.log("❌ [AUTH CONTROLLER] Error en cambiarContraseña:", error);
+    logger.log("❌ [AUTH CONTROLLER] Error en cambiarContraseña:", error);
     res.status(500).json({ 
       success: false, 
       message: error.message 
@@ -500,7 +501,7 @@ export const cambiarContraseña = async (req, res) => {
 // ✅ Obtener todos los usuarios (solo superadmin/admin)
 export const obtenerUsuarios = async (req, res) => {
   try {
-    console.log('👥 [AUTH CONTROLLER] Obteniendo lista de usuarios');
+    logger.log('👥 [AUTH CONTROLLER] Obteniendo lista de usuarios');
 
     // Verificar permisos
     if (!['superadmin', 'admin'].includes(req.usuario.rol)) {
@@ -517,7 +518,7 @@ export const obtenerUsuarios = async (req, res) => {
     const paginaNum = Math.max(1, parseInt(pagina) || 1);
     const rolProcesado = (rol && rol !== '' && ['admin', 'tecnico', 'cliente'].includes(rol)) ? rol : null;
 
-    console.log('📊 [AUTH CONTROLLER] Parámetros sanitizados:', {
+    logger.log('📊 [AUTH CONTROLLER] Parámetros sanitizados:', {
       limite: limiteNum,
       pagina: paginaNum, 
       rol: rolProcesado
@@ -543,7 +544,7 @@ export const obtenerUsuarios = async (req, res) => {
       }
     });
   } catch (error) {
-    console.log("❌ [AUTH CONTROLLER] Error obteniendo usuarios:", error);
+    logger.log("❌ [AUTH CONTROLLER] Error obteniendo usuarios:", error);
     res.status(500).json({
       success: false,
       message: "Error del servidor al obtener usuarios"
@@ -557,7 +558,7 @@ export const actualizarRolUsuario = async (req, res) => {
     const { usuarioId } = req.params;
     const { nuevoRol } = req.body;
 
-    console.log('🔄 [AUTH CONTROLLER] Actualizando rol usuario:', { usuarioId, nuevoRol });
+    logger.log('🔄 [AUTH CONTROLLER] Actualizando rol usuario:', { usuarioId, nuevoRol });
 
     // Solo superadmin puede cambiar roles
     if (req.usuario.rol !== 'superadmin') {
@@ -597,7 +598,7 @@ export const actualizarRolUsuario = async (req, res) => {
       }
     });
   } catch (error) {
-    console.log("❌ [AUTH CONTROLLER] Error actualizando rol:", error);
+    logger.log("❌ [AUTH CONTROLLER] Error actualizando rol:", error);
     res.status(500).json({
       success: false,
       message: error.message

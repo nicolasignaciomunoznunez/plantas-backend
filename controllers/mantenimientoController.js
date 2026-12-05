@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import PDFDocument from 'pdfkit';
+import { logger } from "../utils/logger.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -24,7 +25,7 @@ export const crearMantenimiento = async (req, res) => {
         const { plantId, tipo, descripcion, fechaProgramada, estado, checklistItems } = req.body;
         const userId = req.usuarioId;
 
-        console.log('📥 Datos recibidos para crear mantenimiento:', {
+        logger.log('📥 Datos recibidos para crear mantenimiento:', {
             plantId, tipo, descripcion, fechaProgramada, estado, userId, checklistItems
         });
 
@@ -102,7 +103,7 @@ export const crearMantenimiento = async (req, res) => {
             });
         }
 
-        console.log('✅ Validaciones pasadas - Creando mantenimiento...');
+        logger.log('✅ Validaciones pasadas - Creando mantenimiento...');
 
         // ✅ CREAR MANTENIMIENTO CON VALORES POR DEFECTO DEL ESQUEMA
         const datosMantenimiento = {
@@ -114,14 +115,14 @@ export const crearMantenimiento = async (req, res) => {
             estado: estado || 'pendiente' // Valor por defecto según tu schema
         };
 
-        console.log('🔧 Datos para crear mantenimiento:', datosMantenimiento);
+        logger.log('🔧 Datos para crear mantenimiento:', datosMantenimiento);
 
         const nuevoMantenimiento = await Mantenimiento.crear(datosMantenimiento);
 
         // ✅ AGREGAR ITEMS DEL CHECKLIST SI SE PROPORCIONAN
         let itemsChecklistAgregados = 0;
         if (checklistItems && checklistItems.length > 0) {
-            console.log(`📋 Agregando ${checklistItems.length} items al checklist...`);
+            logger.log(`📋 Agregando ${checklistItems.length} items al checklist...`);
             
             for (const item of checklistItems) {
                 if (item && item.trim() && item.trim().length > 0) {
@@ -130,14 +131,14 @@ export const crearMantenimiento = async (req, res) => {
                 }
             }
             
-            console.log(`✅ ${itemsChecklistAgregados} items agregados al checklist`);
+            logger.log(`✅ ${itemsChecklistAgregados} items agregados al checklist`);
             
             // Recargar el mantenimiento con el checklist actualizado
             const mantenimientoActualizado = await Mantenimiento.buscarPorId(nuevoMantenimiento.id);
             nuevoMantenimiento.checklist = mantenimientoActualizado.checklist;
         }
 
-        console.log('✅ Mantenimiento creado exitosamente:', {
+        logger.log('✅ Mantenimiento creado exitosamente:', {
             id: nuevoMantenimiento.id,
             plantId: nuevoMantenimiento.plantId,
             tipo: nuevoMantenimiento.tipo,
@@ -168,7 +169,7 @@ export const crearMantenimiento = async (req, res) => {
         });
 
     } catch (error) {
-        console.log("❌ Error al crear mantenimiento:", error);
+        logger.log("❌ Error al crear mantenimiento:", error);
         
         // ✅ MANEJAR ERRORES ESPECÍFICOS DE BASE DE DATOS
         if (error.message.includes('foreign key constraint')) {
@@ -218,7 +219,7 @@ export const obtenerMantenimiento = async (req, res) => {
             mantenimiento
         });
     } catch (error) {
-        console.log("Error al obtener mantenimiento:", error);
+        logger.log("Error al obtener mantenimiento:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -236,7 +237,7 @@ export const obtenerMantenimientosPlanta = async (req, res) => {
             mantenimientos
         });
     } catch (error) {
-        console.log("Error al obtener mantenimientos de planta:", error);
+        logger.log("Error al obtener mantenimientos de planta:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -254,7 +255,7 @@ export const obtenerMantenimientosTecnico = async (req, res) => {
             mantenimientos
         });
     } catch (error) {
-        console.log("Error al obtener mantenimientos del técnico:", error);
+        logger.log("Error al obtener mantenimientos del técnico:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -275,7 +276,7 @@ export const actualizarMantenimiento = async (req, res) => {
             mantenimiento: mantenimientoActualizado
         });
     } catch (error) {
-        console.log("Error al actualizar mantenimiento:", error);
+        logger.log("Error al actualizar mantenimiento:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -303,7 +304,7 @@ export const cambiarEstadoMantenimiento = async (req, res) => {
             mantenimiento: mantenimientoActualizado
         });
     } catch (error) {
-        console.log("Error al cambiar estado de mantenimiento:", error);
+        logger.log("Error al cambiar estado de mantenimiento:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -331,7 +332,7 @@ export const agregarItemChecklist = async (req, res) => {
             itemId
         });
     } catch (error) {
-        console.log("Error al agregar item al checklist:", error);
+        logger.log("Error al agregar item al checklist:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -351,7 +352,7 @@ export const actualizarItemChecklist = async (req, res) => {
             message: "Item actualizado correctamente"
         });
     } catch (error) {
-        console.log("Error al actualizar item del checklist:", error);
+        logger.log("Error al actualizar item del checklist:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -376,7 +377,7 @@ export const eliminarMantenimiento = async (req, res) => {
             message: "Mantenimiento eliminado correctamente"
         });
     } catch (error) {
-        console.log("Error al eliminar mantenimiento:", error);
+        logger.log("Error al eliminar mantenimiento:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -388,10 +389,10 @@ export const obtenerMantenimientos = async (req, res) => {
     try {
         const { limite = 50, pagina = 1, estado, tipo, plantaId } = req.query;
         
-        console.log('🔒 [SEGURIDAD] === VERIFICANDO PERMISOS ===');
-        console.log('🔒 [SEGURIDAD] Usuario:', req.usuario?.email);
-        console.log('🔒 [SEGURIDAD] Rol:', req.usuario?.rol);
-        console.log('🔒 [SEGURIDAD] UserID:', req.usuarioId);
+        logger.log('🔒 [SEGURIDAD] === VERIFICANDO PERMISOS ===');
+        logger.log('🔒 [SEGURIDAD] Usuario:', req.usuario?.email);
+        logger.log('🔒 [SEGURIDAD] Rol:', req.usuario?.rol);
+        logger.log('🔒 [SEGURIDAD] UserID:', req.usuarioId);
 
         // ✅ OBTENER PLANTAS PERMITIDAS SEGÚN ROL
         let plantaIds = [];
@@ -400,16 +401,16 @@ export const obtenerMantenimientos = async (req, res) => {
             const { Planta } = await import('../models/plantaModel.js');
             const plantasTecnico = await Planta.obtenerPorTecnico(req.usuarioId);
             plantaIds = plantasTecnico.map(p => p.id);
-            console.log('🔒 [SEGURIDAD] Técnico - Plantas asignadas:', plantaIds);
+            logger.log('🔒 [SEGURIDAD] Técnico - Plantas asignadas:', plantaIds);
             
         } else if (req.usuario.rol === 'cliente') {
             const { Planta } = await import('../models/plantaModel.js');
             const plantasCliente = await Planta.obtenerPorCliente(req.usuarioId);
             plantaIds = plantasCliente.map(p => p.id);
-            console.log('🔒 [SEGURIDAD] Cliente - Sus plantas:', plantaIds);
+            logger.log('🔒 [SEGURIDAD] Cliente - Sus plantas:', plantaIds);
             
         } else if (req.usuario.rol === 'superadmin') {
-            console.log('🔒 [SEGURIDAD] Superadmin - Acceso total');
+            logger.log('🔒 [SEGURIDAD] Superadmin - Acceso total');
             // No aplicar filtros para superadmin
         }
 
@@ -428,7 +429,7 @@ export const obtenerMantenimientos = async (req, res) => {
             ...(plantaId && { plantaIds: [plantaId] })
         };
 
-        console.log('🔒 [SEGURIDAD] Filtros finales aplicados:', filtrosCombinados);
+        logger.log('🔒 [SEGURIDAD] Filtros finales aplicados:', filtrosCombinados);
 
         const resultado = await Mantenimiento.obtenerTodos({
             limite: parseInt(limite),
@@ -436,7 +437,7 @@ export const obtenerMantenimientos = async (req, res) => {
             filtros: filtrosCombinados
         });
 
-        console.log('🔒 [SEGURIDAD] Total mantenimientos mostrados:', resultado.rows.length);
+        logger.log('🔒 [SEGURIDAD] Total mantenimientos mostrados:', resultado.rows.length);
 
         res.status(200).json({
             success: true,
@@ -453,7 +454,7 @@ export const obtenerMantenimientos = async (req, res) => {
         });
 
     } catch (error) {
-        console.log("❌ Error al obtener mantenimientos:", error);
+        logger.log("❌ Error al obtener mantenimientos:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -489,7 +490,7 @@ export const subirFotos = async (req, res) => {
             });
         }
 
-        console.log('📸 Subiendo fotos para mantenimiento:', {
+        logger.log('📸 Subiendo fotos para mantenimiento:', {
             id, tipo, archivosCount: req.files.length
         });
 
@@ -505,7 +506,7 @@ export const subirFotos = async (req, res) => {
                 datos_imagen: imageBuffer
             };
             
-            console.log('📸 Insertando foto:', {
+            logger.log('📸 Insertando foto:', {
                 tieneBuffer: !!fotoData.datos_imagen,
                 bufferSize: fotoData.datos_imagen?.length,
                 tipo: fotoData.tipo
@@ -525,7 +526,7 @@ export const subirFotos = async (req, res) => {
         });
 
     } catch (error) {
-        console.log("Error al subir fotos:", error);
+        logger.log("Error al subir fotos:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -563,7 +564,7 @@ export const agregarMateriales = async (req, res) => {
         });
 
     } catch (error) {
-        console.log("Error al agregar materiales:", error);
+        logger.log("Error al agregar materiales:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -589,7 +590,7 @@ export const obtenerMantenimientoCompleto = async (req, res) => {
             mantenimiento
         });
     } catch (error) {
-        console.log("Error al obtener mantenimiento completo:", error);
+        logger.log("Error al obtener mantenimiento completo:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -602,7 +603,7 @@ export const iniciarMantenimiento = async (req, res) => {
     try {
         const { id } = req.params;
 
-        console.log('🔄 Iniciando mantenimiento:', id);
+        logger.log('🔄 Iniciando mantenimiento:', id);
 
         // ✅ Solo cambiar estado - las fotos se suben por separado
         const mantenimientoIniciado = await Mantenimiento.cambiarEstado(id, 'en_progreso');
@@ -619,7 +620,7 @@ export const iniciarMantenimiento = async (req, res) => {
         });
 
     } catch (error) {
-        console.log("Error al iniciar mantenimiento:", error);
+        logger.log("Error al iniciar mantenimiento:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -648,7 +649,7 @@ export const completarMantenimiento = async (req, res) => {
             });
         }
 
-        console.log('🔄 Completando mantenimiento:', { 
+        logger.log('🔄 Completando mantenimiento:', { 
             id, 
             materialesCount: materiales.length
         });
@@ -674,7 +675,7 @@ export const completarMantenimiento = async (req, res) => {
         });
 
     } catch (error) {
-        console.log("Error al completar mantenimiento:", error);
+        logger.log("Error al completar mantenimiento:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -703,7 +704,7 @@ export const eliminarFoto = async (req, res) => {
         });
 
     } catch (error) {
-        console.log("Error al eliminar foto:", error);
+        logger.log("Error al eliminar foto:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -731,7 +732,7 @@ export const eliminarMaterial = async (req, res) => {
         });
 
     } catch (error) {
-        console.log("Error al eliminar material:", error);
+        logger.log("Error al eliminar material:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -745,7 +746,7 @@ export const generarReportePDF = async (req, res) => {
     try {
         const { id } = req.params;
         
-        console.log('🎯 [MANTENIMIENTO PDF] Iniciando generación de PDF para mantenimiento:', id);
+        logger.log('🎯 [MANTENIMIENTO PDF] Iniciando generación de PDF para mantenimiento:', id);
 
         // Obtener datos completos
         const mantenimiento = await Mantenimiento.buscarCompletoPorId(id);
@@ -766,7 +767,7 @@ export const generarReportePDF = async (req, res) => {
         
         // Manejar errores del stream
         doc.on('error', (error) => {
-            console.log('❌ [MANTENIMIENTO PDF] Error en PDF stream:', error);
+            logger.log('❌ [MANTENIMIENTO PDF] Error en PDF stream:', error);
             if (!res.headersSent) {
                 res.status(500).json({
                     success: false,
@@ -948,7 +949,7 @@ export const generarReportePDF = async (req, res) => {
                         yPosition += 20;
                     }
                 } catch (imageError) {
-                    console.log('❌ Error al cargar imagen desde BLOB:', imageError);
+                    logger.log('❌ Error al cargar imagen desde BLOB:', imageError);
                     doc.fontSize(9)
                        .font('Helvetica')
                        .fillColor('#ff0000')
@@ -1008,7 +1009,7 @@ export const generarReportePDF = async (req, res) => {
                         yPosition += 20;
                     }
                 } catch (imageError) {
-                    console.log('❌ Error al cargar imagen desde BLOB:', imageError);
+                    logger.log('❌ Error al cargar imagen desde BLOB:', imageError);
                     doc.fontSize(9)
                        .font('Helvetica')
                        .fillColor('#ff0000')
@@ -1166,10 +1167,10 @@ export const generarReportePDF = async (req, res) => {
 
         // ✅ FINALIZAR DOCUMENTO
         doc.end();
-        console.log('✅ [MANTENIMIENTO PDF] PDF generado exitosamente con estructura mejorada');
+        logger.log('✅ [MANTENIMIENTO PDF] PDF generado exitosamente con estructura mejorada');
 
     } catch (error) {
-        console.log('❌ [MANTENIMIENTO PDF] ERROR:', error);
+        logger.log('❌ [MANTENIMIENTO PDF] ERROR:', error);
         
         if (!res.headersSent) {
             res.status(500).json({

@@ -1,4 +1,5 @@
 import { DatoPlanta } from "../models/datoPlantaModel.js";
+import { logger } from "../utils/logger.js";
 
 export const crearDato = async (req, res) => {
     try {
@@ -27,7 +28,7 @@ export const crearDato = async (req, res) => {
             dato: nuevoDato
         });
     } catch (error) {
-        console.log("Error al crear dato:", error);
+        logger.log("Error al crear dato:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -40,7 +41,7 @@ export const obtenerDatosPlanta = async (req, res) => {
         const { plantId } = req.params;
         const { limite = 100, pagina = 1 } = req.query;
 
-        console.log('🔍 Parámetros recibidos en controlador:', {
+        logger.log('🔍 Parámetros recibidos en controlador:', {
             plantId,
             plantIdType: typeof plantId,
             limite,
@@ -65,7 +66,7 @@ export const obtenerDatosPlanta = async (req, res) => {
             }
         });
     } catch (error) {
-        console.log("Error al obtener datos de planta:", error);
+        logger.log("Error al obtener datos de planta:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -92,7 +93,7 @@ export const obtenerDatosRangoFechas = async (req, res) => {
             datos
         });
     } catch (error) {
-        console.log("Error al obtener datos por rango de fechas:", error);
+        logger.log("Error al obtener datos por rango de fechas:", error);
         res.status(500).json({
             success: false,
             message: error.message
@@ -109,7 +110,7 @@ export const obtenerUltimosDatos = async (req, res) => {
             datos
         });
     } catch (error) {
-        console.log("Error al obtener últimos datos:", error);
+        logger.log("Error al obtener últimos datos:", error);
         res.status(500).json({
             success: false,
             message: error.message
