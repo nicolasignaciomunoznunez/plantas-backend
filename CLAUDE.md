@@ -80,6 +80,7 @@ backend/
     corsUpload.js          # CORS + multer específicos para subir fotos de incidencias
   services/BrevoService.js # EmailService (clase estática con plantillas HTML)
   utils/generarTokenYEstablecerCookie.js  # JWT + cookie
+  utils/logger.js          # logger.log/info/debug: silenciados en producción
   uploads/                 # incidencias/, mantenimientos/, usuarios/ (servido en /uploads/*)
 ```
 
@@ -122,7 +123,8 @@ Las **fotos se guardan como BLOB en la BD** (`datos_imagen`): multer escribe el 
 - Respuesta siempre `{ success: boolean, message: string, ...datos }` con códigos 200/201/400/401/403/404/500.
 - El usuario autenticado está en `req.usuarioId` y `req.usuario`; el filtro de plantas en `req.filtrosPlanta.plantaIds`.
 - Validaciones manuales en el controlador (sin librerías de validación).
-- Logging abundante con `console.log` y emojis (`✅`, `❌`, `🔍`…). Es el estilo del proyecto.
+- Logging abundante con emojis (`✅`, `❌`, `🔍`…). Es el estilo del proyecto.
+- **Logs informativos: usar `logger.log/info/debug`** de `utils/logger.js` (`import { logger } from "../utils/logger.js"`), nunca `console.log`: no imprimen nada con `NODE_ENV=production`. `console.error` y `console.warn` se usan directo para errores reales y siempre se ven. Excepciones: `db/seed.js` (script CLI) y `services/BrevoService.js` (aún con `console.log`).
 
 ### Rutas (`routes/*Routes.js`)
 - `const router = express.Router(); router.use(verificarToken); … export default router;`
