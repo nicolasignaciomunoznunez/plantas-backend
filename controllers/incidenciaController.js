@@ -665,7 +665,15 @@ export const generarReportePDF = async (req, res) => {
         if (!incidencia) {
             return res.status(404).json({ success: false, message: "Incidencia no encontrada" });
         }
-        
+
+        // El cliente solo descarga el reporte de las incidencias que él reportó
+        if (req.usuario?.rol === 'cliente' && incidencia.userId !== req.usuarioId) {
+            return res.status(403).json({
+                success: false,
+                message: "No tienes permisos para ver esta incidencia"
+            });
+        }
+
         if (filtrosPlanta.plantaIds && filtrosPlanta.plantaIds.length > 0) {
             if (!filtrosPlanta.plantaIds.includes(incidencia.plantId)) {
                 return res.status(403).json({
