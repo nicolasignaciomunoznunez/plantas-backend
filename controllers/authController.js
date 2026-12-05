@@ -382,6 +382,12 @@ export const restablecerContraseña = async (req, res) => {
     const contraseñaHasheada = await bcryptjs.hash(password, 10);
     await Usuario.actualizarContraseña(usuario.id, contraseñaHasheada);
 
+    // El link llegó a su email: eso prueba que es suyo. Si la cuenta seguía sin
+    // verificar (p. ej. nunca recibió el código), queda verificada y puede entrar.
+    if (!usuario.isVerified) {
+      await Usuario.verificarUsuario(usuario.id);
+    }
+
     // Enviar confirmación
     await EmailService.sendPasswordResetConfirmation(usuario.email, usuario.nombre);
 

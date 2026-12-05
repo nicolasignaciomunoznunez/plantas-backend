@@ -22,6 +22,14 @@ const escaparContacto = (contactData) => ({
   comment: escaparHtml(contactData.comment)
 });
 
+// Link del email de restablecimiento. El frontend usa HashRouter, así que la ruta
+// va después de "#/" (sin el "#" el navegador pide /restablecer-... al servidor y
+// la app abre la portada). Ruta solo ASCII.
+export const urlRestablecimiento = (token) => {
+  const base = (process.env.CLIENT_URL || '').replace(/\/+$/, '');
+  return `${base}/#/restablecer-contrasena/${encodeURIComponent(token)}`;
+};
+
 // Configurar transporte con BREVO
 const createTransporter = () => {
   logger.log('📧 [BREVO] Configurando transporte SMTP');
@@ -359,7 +367,7 @@ export class EmailService {
 
   // Email de restablecimiento de contraseña
   static async sendPasswordResetEmail(email, resetToken, userName = '') {
-    const resetUrl = `${process.env.CLIENT_URL}/restablecer-contraseña/${resetToken}`;
+    const resetUrl = urlRestablecimiento(resetToken);
     const subject = 'Cambia tu contraseña - Infraexpert';
     const html = EMAIL_TEMPLATES.passwordResetRequest(resetUrl, escaparHtml(userName));
     const text = `Para restablecer tu contraseña, visita: ${resetUrl}`;

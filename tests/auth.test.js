@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import request from "supertest";
 import jwt from "jsonwebtoken";
 import { bandeja, ultimoCodigo, ultimoTokenReset } from "./helpers/correo.js";
-import EmailService from "../services/BrevoService.js";
+import EmailService, { urlRestablecimiento } from "../services/BrevoService.js";
 import { prepararBD, cerrarBD, crearUsuario, consultar, PASSWORD } from "./helpers/bd.js";
 import app from "../app.js";
 
@@ -269,6 +269,28 @@ describe("Contraseña", () => {
 
     const perfil = await request(app).get("/api/auth/perfil").set("Authorization", `Bearer ${tokenViejo}`);
     assert.equal(perfil.status, 401);
+  });
+
+  it("el link del email apunta a la ruta con hash del frontend", () => {
+    const anterior = process.env.CLIENT_URL;
+    try {
+      process.env.CLIENT_URL = "https://infraexpert.cl/";
+      assert.equal(urlRestablecimiento("abc123"), "https://infraexpert.cl/#/restablecer-contrasena/abc123");
+    } finally {
+      process.env.CLIENT_URL = anterior;
+    }
+  });
+
+  it("restablecer la contraseña verifica una cuenta que nunca recibió el código", async () => {
+    const email = "reset-sin-verificar@pruebas.test";
+    await registrar({ email, password: "ClaveSegura1", nombre: "SinCodigo" });
+    await request(app).post("/api/auth/olvide-contrase%C3%B1a").send({ email });
+    const token = ultimoTokenReset(email);
+
+    const r = await request(app).post(`/api/auth/restablecer-contrase%C3%B1a/${token}`).send({ password: "NuevaClave123" });
+    assert.equal(r.status, 200);
+    const login = await request(app).post("/api/auth/iniciar-sesion").send({ email, password: "NuevaClave123" });
+    assert.equal(login.status, 200);
   });
 
   it("cambiar contraseña exige la actual y entrega un token nuevo válido", async () => {
