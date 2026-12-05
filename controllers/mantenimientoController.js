@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import PDFDocument from 'pdfkit';
 import { logger } from "../utils/logger.js";
 import { esImagenValida } from "../utils/archivos.js";
+import { ESTADOS_MANTENIMIENTO, TIPOS_MANTENIMIENTO, validarEnum, validarMateriales } from "../utils/validacion.js";
 
 const TIPOS_FOTO = ['antes', 'despues'];
 
@@ -99,10 +100,10 @@ export const crearMantenimiento = async (req, res) => {
         }
 
         // Validar checklistItems si se proporciona
-        if (checklistItems && !Array.isArray(checklistItems)) {
+        if (checklistItems && (!Array.isArray(checklistItems) || checklistItems.some((i) => typeof i !== 'string'))) {
             return res.status(400).json({
                 success: false,
-                message: "checklistItems debe ser un array"
+                message: "checklistItems debe ser un array de textos"
             });
         }
 
@@ -271,6 +272,24 @@ export const actualizarMantenimiento = async (req, res) => {
         const { id } = req.params;
         const datosActualizados = req.body;
 
+        const editables = ['descripcion', 'tipo', 'fechaProgramada', 'fechaRealizada', 'estado', 'userId'];
+        if (!editables.some((c) => datosActualizados[c] !== undefined)) {
+            return res.status(400).json({
+                success: false,
+                message: `No hay campos válidos para actualizar (${editables.join(', ')})`
+            });
+        }
+        const errorDatos =
+            (datosActualizados.tipo !== undefined && validarEnum(datosActualizados.tipo, TIPOS_MANTENIMIENTO, 'Tipo')) ||
+            (datosActualizados.estado !== undefined && validarEnum(datosActualizados.estado, ESTADOS_MANTENIMIENTO, 'Estado')) ||
+            (['fechaProgramada', 'fechaRealizada'].find((c) =>
+                datosActualizados[c] !== undefined && datosActualizados[c] !== null &&
+                isNaN(new Date(datosActualizados[c]).getTime())
+            ) && 'Formato de fecha inválido');
+        if (errorDatos) {
+            return res.status(400).json({ success: false, message: errorDatos });
+        }
+
         const mantenimientoActualizado = await Mantenimiento.actualizar(id, datosActualizados);
 
         res.status(200).json({
@@ -299,6 +318,11 @@ export const cambiarEstadoMantenimiento = async (req, res) => {
             });
         }
 
+        const errorEstado = validarEnum(estado, ESTADOS_MANTENIMIENTO, 'Estado');
+        if (errorEstado) {
+            return res.status(400).json({ success: false, message: errorEstado });
+        }
+
         const mantenimientoActualizado = await Mantenimiento.cambiarEstado(id, estado);
 
         res.status(200).json({
@@ -320,7 +344,7 @@ export const agregarItemChecklist = async (req, res) => {
         const { id } = req.params;
         const { item } = req.body;
 
-        if (!item) {
+        if (typeof item !== 'string' || !item.trim()) {
             return res.status(400).json({
                 success: false,
                 message: "El item es requerido"
@@ -347,6 +371,26 @@ export const actualizarItemChecklist = async (req, res) => {
     try {
         const { itemId } = req.params;
         const datosActualizados = req.body;
+
+        const { completado, observaciones } = datosActualizados;
+        if (completado === undefined && observaciones === undefined) {
+            return res.status(400).json({
+                success: false,
+                message: "Indica completado u observaciones"
+            });
+        }
+        if (completado !== undefined && ![true, false, 0, 1].includes(completado)) {
+            return res.status(400).json({
+                success: false,
+                message: "completado debe ser true o false"
+            });
+        }
+        if (observaciones !== undefined && observaciones !== null && typeof observaciones !== 'string') {
+            return res.status(400).json({
+                success: false,
+                message: "observaciones debe ser texto"
+            });
+        }
 
         await Mantenimiento.actualizarItemChecklist(itemId, datosActualizados);
 
@@ -551,6 +595,10 @@ export const agregarMateriales = async (req, res) => {
                 message: "Array de materiales es requerido"
             });
         }
+        const errorMateriales = validarMateriales(materiales, 'material_nombre');
+        if (errorMateriales) {
+            return res.status(400).json({ success: false, message: errorMateriales });
+        }
 
         const mantenimiento = await Mantenimiento.buscarPorId(id);
         if (!mantenimiento) {
@@ -644,6 +692,10 @@ export const completarMantenimiento = async (req, res) => {
                 success: false,
                 message: "Resumen del trabajo es requerido"
             });
+        }
+        const errorMateriales = validarMateriales(materiales, 'material_nombre');
+        if (errorMateriales) {
+            return res.status(400).json({ success: false, message: errorMateriales });
         }
 
         const mantenimiento = await Mantenimiento.buscarPorId(id);
