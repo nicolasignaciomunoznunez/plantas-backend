@@ -7,6 +7,7 @@ import { Usuario } from "../models/usuarioModel.js";
 
 import PDFDocument from 'pdfkit'; 
 import { logger } from "../utils/logger.js";
+import { TIPOS_REPORTE, PERIODOS_REPORTE, validarEnum } from "../utils/validacion.js";
 
 export const crearReporte = async (req, res) => {
     try {
@@ -28,6 +29,13 @@ export const crearReporte = async (req, res) => {
                 success: false,
                 message: "plantId es requerido"
             });
+        }
+
+        const errorDatos =
+            (tipo !== undefined && validarEnum(tipo, TIPOS_REPORTE, 'Tipo')) ||
+            (periodo !== undefined && validarEnum(periodo, PERIODOS_REPORTE, 'Periodo'));
+        if (errorDatos) {
+            return res.status(400).json({ success: false, message: errorDatos });
         }
 
         // ✅ CREAR reporte

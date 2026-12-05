@@ -4,6 +4,8 @@
 export const ESTADOS_INCIDENCIA = ['pendiente', 'en_progreso', 'resuelto'];
 export const ESTADOS_MANTENIMIENTO = ['pendiente', 'en_progreso', 'completado'];
 export const TIPOS_MANTENIMIENTO = ['preventivo', 'correctivo'];
+export const TIPOS_REPORTE = ['general', 'incidencias', 'mantenimiento', 'rendimiento', 'calidad'];
+export const PERIODOS_REPORTE = ['diario', 'semanal', 'mensual', 'trimestral', 'anual'];
 
 export const validarEnum = (valor, permitidos, campo) =>
     permitidos.includes(valor)
