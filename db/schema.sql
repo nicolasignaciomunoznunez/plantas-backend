@@ -19,10 +19,12 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash             VARCHAR(255) NOT NULL,
   rol                       ENUM('superadmin','admin','tecnico','cliente') NOT NULL DEFAULT 'cliente',
   isVerified                BOOLEAN NOT NULL DEFAULT FALSE,
-  verificationToken         VARCHAR(10) NULL,
+  verificationToken         VARCHAR(64) NULL,      -- SHA-256 (hex) del código OTP, nunca en claro
   verificationTokenExpiresAt DATETIME NULL,
-  resetToken                VARCHAR(255) NULL,
+  verificationAttempts      INT NOT NULL DEFAULT 0, -- intentos fallidos del código actual
+  resetToken                VARCHAR(255) NULL,     -- SHA-256 (hex) del token del link de reset
   resetTokenExpiresAt       DATETIME NULL,
+  passwordChangedAt         DATETIME NULL,         -- invalida JWT emitidos antes
   lastLogin                 DATETIME NULL,
   createdAt                 DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updatedAt                 DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP

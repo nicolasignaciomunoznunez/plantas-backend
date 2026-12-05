@@ -4,9 +4,49 @@ import { generarTokenYEstablecerCookie } from "../utils/generarTokenYEstablecerC
 import  EmailService  from "../services/BrevoService.js";
 import { Usuario } from "../models/usuarioModel.js";
 import { logger } from "../utils/logger.js";
+import jwt from "jsonwebtoken";
+import {
+  OTP_MINUTOS_EXPIRACION,
+  OTP_MAX_INTENTOS,
+  OTP_SEGUNDOS_ENTRE_REENVIOS,
+  generarCodigoOTP,
+  generarTokenRestablecimiento,
+  hashearToken,
+  coincideConHash
+} from "../utils/otp.js";
+
+const LONGITUD_MINIMA_PASSWORD = 8;
+const MINUTOS_EXPIRACION_RESET = 60;
+const MENSAJE_CODIGO_INVALIDO = "Código inválido o expirado. Solicita uno nuevo si es necesario.";
+// Hash bcrypt de relleno: se compara cuando el email no existe para que el login
+// tarde lo mismo exista o no el usuario (evita enumeración por tiempo de respuesta).
+const HASH_RELLENO = bcryptjs.hashSync(crypto.randomBytes(16).toString("hex"), 10);
+
+// Identifica al usuario que verifica: por email del body o, si no viene,
+// por el JWT que se entrega al registrarse (cookie o header Authorization).
+const buscarUsuarioParaVerificacion = async (req) => {
+  const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+  if (email) return Usuario.buscarPorEmail(email);
+
+  let token = null;
+  if (req.headers.authorization?.startsWith("Bearer ")) {
+    token = req.headers.authorization.split(" ")[1];
+  } else if (req.cookies?.token) {
+    token = req.cookies.token;
+  }
+  if (!token) return null;
+  try {
+    const decodificado = jwt.verify(token, process.env.JWT_SECRET);
+    return Usuario.buscarPorId(decodificado.usuarioId);
+  } catch {
+    return null;
+  }
+};
 
 export const registrar = async (req, res) => {
-  const { email, password, nombre, rol } = req.body;
+  // El rol NUNCA se toma del body: todo registro público es 'cliente'.
+  // Los roles se cambian solo vía PUT /auth/usuarios/:usuarioId/rol (superadmin).
+  const { email, password, nombre } = req.body;
 
   try {
     if (!email || !password || !nombre) {
@@ -20,12 +60,11 @@ export const registrar = async (req, res) => {
     }
 
     // Validar longitud de contraseña
-    if (password.length < 6) {
-      return res.status(400).json({ success: false, message: "La contraseña debe tener al menos 6 caracteres" });
+    if (typeof password !== "string" || password.length < LONGITUD_MINIMA_PASSWORD) {
+      return res.status(400).json({ success: false, message: `La contraseña debe tener al menos ${LONGITUD_MINIMA_PASSWORD} caracteres` });
     }
 
     const usuarioYaExiste = await Usuario.buscarPorEmail(email);
-    logger.log("Verificando si usuario existe:", usuarioYaExiste);
 
     if (usuarioYaExiste) {
       return res.status(400).json({ success: false, message: "El usuario ya existe" });
@@ -33,26 +72,25 @@ export const registrar = async (req, res) => {
 
     const contraseñaHasheada = await bcryptjs.hash(password, 10);
     
-    // Generar token de verificación de email (6 dígitos)
-    const tokenVerificacion = Math.floor(100000 + Math.random() * 900000).toString();
-    const tokenVerificacionExpira = new Date(Date.now() + 24 * 60 * 60 * 1000); 
+    // Código de verificación de 6 dígitos (criptográfico). En BD solo se guarda su hash.
+    const codigoVerificacion = generarCodigoOTP();
 
-    // Crear usuario con la nueva estructura
     const nuevoUsuario = await Usuario.crear({
       email,
       password_hash: contraseñaHasheada,
       nombre,
-      rol: rol || 'cliente',
-      verificationToken: tokenVerificacion, 
-      verificationTokenExpiresAt: tokenVerificacionExpira,  
+      rol: 'cliente',
+      verificationTokenHash: hashearToken(codigoVerificacion),
+      minutosExpiracion: OTP_MINUTOS_EXPIRACION,
     });
 
+    // El token no da acceso a rutas protegidas hasta verificar el email (ver verificarToken)
     const token = generarTokenYEstablecerCookie(res, nuevoUsuario.id);
 
     // Enviar email de verificación
     const emailResult = await EmailService.sendVerificationEmail(
       nuevoUsuario.email, 
-      tokenVerificacion, 
+      codigoVerificacion, 
       nuevoUsuario.nombre
     );
 
@@ -79,15 +117,16 @@ export const registrar = async (req, res) => {
     if (error.message.includes('ER_DUP_ENTRY') || error.message.includes('El email ya está registrado')) {
       return res.status(400).json({ success: false, message: "El usuario ya existe" });
     }
-    res.status(400).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "Error del servidor" });
   }
 };
 
+// Body: { email, code }. Si no viene email, se usa el JWT entregado al registrarse.
 export const verificarEmail = async (req, res) => {
-  const { code } = req.body;
-  
-  logger.log('📧 Código recibido en backend:', code);
-  
+  const code = typeof req.body?.code === "string" || typeof req.body?.code === "number"
+    ? String(req.body.code).trim()
+    : "";
+
   try {
     if (!code) {
       return res.status(400).json({ 
@@ -96,14 +135,26 @@ export const verificarEmail = async (req, res) => {
       });
     }
 
-    const usuario = await Usuario.buscarPorTokenVerificacion(code);
-    
-    if (!usuario) {
-      return res.status(400).json({ success: false, message: "Código inválido o ya expirado." });
+    if (!/^\d{6}$/.test(code)) {
+      return res.status(400).json({ success: false, message: MENSAJE_CODIGO_INVALIDO });
     }
 
-    if (usuario.verificationTokenExpiresAt < new Date()) {  
-      return res.status(400).json({ success: false, message: "Código inválido o ya expirado." });
+    const usuario = await buscarUsuarioParaVerificacion(req);
+
+    // Mismo mensaje en todos los casos de fallo para no revelar si el email existe
+    if (!usuario || usuario.isVerified) {
+      return res.status(400).json({ success: false, message: MENSAJE_CODIGO_INVALIDO });
+    }
+
+    // Se consume el intento ANTES de comparar (atómico): tras OTP_MAX_INTENTOS fallos
+    // el código queda inutilizable aunque se acierte después.
+    const quedanIntentos = await Usuario.consumirIntentoVerificacion(usuario.id, OTP_MAX_INTENTOS);
+    if (!quedanIntentos) {
+      return res.status(400).json({ success: false, message: MENSAJE_CODIGO_INVALIDO });
+    }
+
+    if (!coincideConHash(code, usuario.verificationToken)) {
+      return res.status(400).json({ success: false, message: MENSAJE_CODIGO_INVALIDO });
     }
 
     const usuarioActualizado = await Usuario.verificarUsuario(usuario.id);
@@ -114,10 +165,55 @@ export const verificarEmail = async (req, res) => {
     res.status(200).json({
       success: true,
       message: "Email verificado correctamente",
-      usuario: usuarioActualizado
+      usuario: {
+        id: usuarioActualizado.id,
+        email: usuarioActualizado.email,
+        nombre: usuarioActualizado.nombre,
+        rol: usuarioActualizado.rol,
+        estaVerificado: true,
+        creadoEn: usuarioActualizado.createdAt,
+        actualizadoEn: usuarioActualizado.updatedAt
+      }
     });
   } catch (error) {
     logger.log("Error en la verificación del email:", error);
+    res.status(500).json({ success: false, message: "Error del servidor" });
+  }
+};
+
+// Body: { email } (o el JWT del registro). Siempre responde lo mismo para no revelar
+// si el email existe o ya está verificado.
+export const reenviarCodigoVerificacion = async (req, res) => {
+  const respuestaGenerica = {
+    success: true,
+    message: "Si la cuenta existe y no está verificada, enviamos un nuevo código a su email."
+  };
+
+  try {
+    const usuario = await buscarUsuarioParaVerificacion(req);
+    if (!usuario || usuario.isVerified) {
+      return res.status(200).json(respuestaGenerica);
+    }
+
+    const codigo = generarCodigoOTP();
+    const renovado = await Usuario.renovarTokenVerificacion(
+      usuario.id,
+      hashearToken(codigo),
+      OTP_MINUTOS_EXPIRACION,
+      OTP_SEGUNDOS_ENTRE_REENVIOS
+    );
+
+    // Si se pidió hace menos de OTP_SEGUNDOS_ENTRE_REENVIOS, no se reenvía
+    if (renovado) {
+      const emailResult = await EmailService.sendVerificationEmail(usuario.email, codigo, usuario.nombre);
+      if (!emailResult.success) {
+        console.warn('⚠️ No se pudo reenviar el código de verificación:', emailResult.error);
+      }
+    }
+
+    res.status(200).json(respuestaGenerica);
+  } catch (error) {
+    logger.log("Error en reenviarCodigoVerificacion:", error);
     res.status(500).json({ success: false, message: "Error del servidor" });
   }
 };
@@ -134,30 +230,27 @@ export const iniciarSesion = async (req, res) => {
       });
     }
 
-    // Buscar usuario
+    // Buscar usuario. Se compara la contraseña siempre (con un hash de relleno si
+    // no existe) para que la respuesta no revele qué emails están registrados.
     const usuario = await Usuario.buscarPorEmail(email);
-    if (!usuario) {
+    const esContraseñaValida = await bcryptjs.compare(
+      String(password),
+      usuario ? usuario.password_hash : HASH_RELLENO
+    );
+    if (!usuario || !esContraseñaValida) {
       return res.status(400).json({ 
         success: false, 
         message: "Credenciales inválidas" 
-      });
-    }
-    
-    // Verificar si el usuario está verificado
-    const estaVerificado = usuario.estaVerificado || usuario.isVerified;
-    if (!estaVerificado) {
-      return res.status(400).json({ 
-        success: false, 
-        message: "Por favor verifica tu email antes de iniciar sesión" 
       });
     }
 
-    // Verificar contraseña
-    const esContraseñaValida = await bcryptjs.compare(password, usuario.password_hash);
-    if (!esContraseñaValida) {
-      return res.status(400).json({ 
+    // Solo quien conoce la contraseña llega a saber que falta verificar el email
+    const estaVerificado = usuario.estaVerificado || usuario.isVerified;
+    if (!estaVerificado) {
+      return res.status(403).json({ 
         success: false, 
-        message: "Credenciales inválidas" 
+        code: "EMAIL_NO_VERIFICADO",
+        message: "Por favor verifica tu email antes de iniciar sesión" 
       });
     }
 
@@ -203,6 +296,10 @@ export const cerrarSesion = async (req, res) => {
 
 export const olvideContraseña = async (req, res) => {
   const { email } = req.body;
+  const respuestaGenerica = { 
+    success: true, 
+    message: "Si el email existe, se enviarán instrucciones para restablecer la contraseña" 
+  };
   
   try {
     if (!email) {
@@ -216,27 +313,26 @@ export const olvideContraseña = async (req, res) => {
 
     if (!usuario) {
       // Por seguridad, no revelar si el email existe
-      return res.status(200).json({ 
-        success: true, 
-        message: "Si el email existe, se enviarán instrucciones para restablecer la contraseña" 
-      });
+      return res.status(200).json(respuestaGenerica);
     }
 
-    const tokenRestablecimiento = crypto.randomBytes(20).toString("hex");
-    const tokenRestablecimientoExpira = new Date(Date.now() + 1 * 60 * 60 * 1000);
+    // El token en claro solo viaja en el link del email; en BD se guarda su hash
+    const tokenRestablecimiento = generarTokenRestablecimiento();
+    await Usuario.establecerTokenRestablecimiento(
+      usuario.id,
+      hashearToken(tokenRestablecimiento),
+      MINUTOS_EXPIRACION_RESET
+    );
 
-    await Usuario.establecerTokenRestablecimiento(usuario.id, tokenRestablecimiento, tokenRestablecimientoExpira);
+    const emailResult = await EmailService.sendPasswordResetEmail(usuario.email, tokenRestablecimiento, usuario.nombre);
+    if (emailResult && !emailResult.success) {
+      console.warn('⚠️ No se pudo enviar el email de restablecimiento:', emailResult.error);
+    }
 
-    // Enviar email de restablecimiento
-    await EmailService.sendPasswordResetEmail(usuario.email, tokenRestablecimiento, usuario.nombre);
-
-    res.status(200).json({ 
-      success: true, 
-      message: "Si el email existe, se enviarán instrucciones para restablecer la contraseña" 
-    });
+    res.status(200).json(respuestaGenerica);
   } catch (error) {
     logger.log("Error en olvideContraseña:", error);
-    res.status(400).json({ 
+    res.status(500).json({ 
       success: false, 
       message: "Error del servidor" 
     });
@@ -248,14 +344,18 @@ export const restablecerContraseña = async (req, res) => {
     const { token } = req.params;
     const { password } = req.body;
 
-    if (!password || password.length < 6) {
+    if (typeof password !== "string" || password.length < LONGITUD_MINIMA_PASSWORD) {
       return res.status(400).json({ 
         success: false, 
-        message: "La contraseña debe tener al menos 6 caracteres" 
+        message: `La contraseña debe tener al menos ${LONGITUD_MINIMA_PASSWORD} caracteres` 
       });
     }
 
-    const usuario = await Usuario.buscarPorTokenRestablecimiento(token);
+    if (!token || !/^[a-f0-9]{40,128}$/i.test(token)) {
+      return res.status(400).json({ success: false, message: "Token inválido o expirado" });
+    }
+
+    const usuario = await Usuario.buscarPorTokenRestablecimiento(hashearToken(token));
 
     if (!usuario) {
       return res.status(400).json({ 
@@ -264,6 +364,7 @@ export const restablecerContraseña = async (req, res) => {
       });
     }
 
+    // actualizarContraseña borra el resetToken (un solo uso) e invalida los JWT anteriores
     const contraseñaHasheada = await bcryptjs.hash(password, 10);
     await Usuario.actualizarContraseña(usuario.id, contraseñaHasheada);
 
@@ -276,7 +377,7 @@ export const restablecerContraseña = async (req, res) => {
     });
   } catch (error) {
     logger.log("Error en restablecerContraseña:", error);
-    res.status(400).json({ 
+    res.status(500).json({ 
       success: false, 
       message: "Error del servidor" 
     });
@@ -450,10 +551,10 @@ export const cambiarContraseña = async (req, res) => {
       });
     }
 
-    if (nuevaContraseña.length < 6) {
+    if (typeof nuevaContraseña !== "string" || nuevaContraseña.length < LONGITUD_MINIMA_PASSWORD) {
       return res.status(400).json({ 
         success: false, 
-        message: "La nueva contraseña debe tener al menos 6 caracteres" 
+        message: `La nueva contraseña debe tener al menos ${LONGITUD_MINIMA_PASSWORD} caracteres` 
       });
     }
 
@@ -482,10 +583,15 @@ export const cambiarContraseña = async (req, res) => {
     const nuevaContraseñaHasheada = await bcryptjs.hash(nuevaContraseña, 10);
     await Usuario.actualizarContraseña(req.usuarioId, nuevaContraseñaHasheada);
 
+    // Cambiar la contraseña invalida los JWT anteriores (incluido el actual):
+    // se emite uno nuevo para no cerrar la sesión de quien hizo el cambio.
+    const token = generarTokenYEstablecerCookie(res, req.usuarioId);
+
     logger.log('✅ [AUTH CONTROLLER] Contraseña cambiada exitosamente');
     res.status(200).json({
       success: true,
-      message: "Contraseña actualizada correctamente"
+      message: "Contraseña actualizada correctamente",
+      token
     });
   } catch (error) {
     logger.log("❌ [AUTH CONTROLLER] Error en cambiarContraseña:", error);

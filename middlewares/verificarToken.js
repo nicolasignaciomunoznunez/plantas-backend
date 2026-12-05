@@ -43,7 +43,14 @@ export const verificarTokenOpcional = async (req, res, next) => {
       return next();
     }
 
-    // ✅ Opcional: verificar si el usuario está verificado
+    // Token emitido antes del último cambio de contraseña: se ignora
+    if (usuario.passwordChangedTs && decodificado.iat < usuario.passwordChangedTs) {
+      req.usuarioId = null;
+      req.usuario = null;
+      return next();
+    }
+
+    // Usuario no verificado: se trata como no autenticado
     if (!usuario.isVerified) {
       logger.log('⚠️ [MIDDLEWARE] Usuario no verificado - continuando sin autenticación');
       req.usuarioId = null;
@@ -96,6 +103,21 @@ export const verificarToken = async (req, res, next) => {
       return res.status(401).json({ 
         success: false, 
         message: "Usuario no encontrado" 
+      });
+    }
+
+    // JWT emitido antes del último cambio/restablecimiento de contraseña: ya no vale
+    if (usuario.passwordChangedTs && decodificado.iat < usuario.passwordChangedTs) {
+      res.clearCookie("token");
+      return res.status(401).json({ success: false, message: "Sesión expirada, inicia sesión nuevamente" });
+    }
+
+    // El registro entrega un token, pero no da acceso hasta verificar el email
+    if (!usuario.isVerified) {
+      return res.status(403).json({
+        success: false,
+        code: "EMAIL_NO_VERIFICADO",
+        message: "Debes verificar tu email antes de continuar"
       });
     }
 

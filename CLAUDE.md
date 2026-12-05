@@ -81,6 +81,7 @@ backend/
   services/BrevoService.js # EmailService (clase estática con plantillas HTML)
   utils/generarTokenYEstablecerCookie.js  # JWT + cookie
   utils/logger.js          # logger.log/info/debug: silenciados en producción
+  utils/otp.js             # Código OTP (crypto.randomInt), hash SHA-256, comparación en tiempo constante, límites
   uploads/                 # incidencias/, mantenimientos/, usuarios/ (servido en /uploads/*)
 ```
 
@@ -90,7 +91,7 @@ Tablas (InnoDB, utf8mb4). Las columnas mezclan camelCase y snake_case: **respeta
 
 | Tabla | Columnas clave | Relaciones |
 |---|---|---|
-| `users` | `nombre`, `email` (único), `password_hash`, `rol` ENUM(superadmin, admin, tecnico, cliente), `isVerified`, `verificationToken` (6 dígitos), `verificationTokenExpiresAt`, `resetToken`, `resetTokenExpiresAt`, `lastLogin`, `createdAt`, `updatedAt` | |
+| `users` | `nombre`, `email` (único), `password_hash`, `rol` ENUM(superadmin, admin, tecnico, cliente), `isVerified`, `verificationToken` (**hash SHA-256** del código de 6 dígitos), `verificationTokenExpiresAt`, `verificationAttempts`, `resetToken` (**hash SHA-256** del token), `resetTokenExpiresAt`, `passwordChangedAt`, `lastLogin`, `createdAt`, `updatedAt` | |
 | `plants` | `nombre`, `ubicacion` | |
 | `usuario_plantas` | `usuario_id`, `planta_id`; único (usuario_id, planta_id). **Sin `tipo_usuario`**: técnico/cliente se deriva de `users.rol` con JOIN (los modelos devuelven `u.rol AS tipo_usuario` por compatibilidad) | N:M users↔plants |
 | `plant_data` | `plantId`, `nivelLocal`, `presion`, `turbidez`, `cloro`, `energia`, `timestamp`; índice (plantId, timestamp) | → plants |
@@ -105,7 +106,7 @@ Tablas (InnoDB, utf8mb4). Las columnas mezclan camelCase y snake_case: **respeta
 
 FK hacia `plants` y de tablas hijas (fotos, materiales, checklist, `usuario_plantas`): `ON DELETE CASCADE`. FK hacia `users` que guardan historial (`incidencias.userId`, `mantenimientos.userId`, `reportes.generadoPor`): `ON DELETE RESTRICT`, para que borrar un usuario no borre su historial; `Usuario.eliminar` devuelve un mensaje claro si falla por eso. `tecnico_completo_id`: `SET NULL`.
 
-**Migraciones:** `schema.sql` describe la BD desde cero. Los cambios sobre una BD existente van en `db/migraciones/AAAA-MM-DD_descripcion.sql` (ejecutar a mano, con backup previo). `2026-12-05_normalizacion.sql`: RESTRICT en FK a users, elimina `usuario_plantas.tipo_usuario` (deja copia en `usuario_plantas_backup_20261205`) e `incidencias.fechaCompletado`, y añade los índices anteriores. Debe desplegarse junto con el código que ya no usa esas columnas.
+**Migraciones:** `schema.sql` describe la BD desde cero. Los cambios sobre una BD existente van en `db/migraciones/AAAA-MM-DD_descripcion.sql` (ejecutar a mano, con backup previo). `2026-12-05_normalizacion.sql`: RESTRICT en FK a users, elimina `usuario_plantas.tipo_usuario` (deja copia en `usuario_plantas_backup_20261205`) e `incidencias.fechaCompletado`, y añade los índices anteriores. Debe desplegarse junto con el código que ya no usa esas columnas. `2026-12-05_seguridad_otp.sql`: añade `verificationAttempts` y `passwordChangedAt`, amplía `verificationToken` a 64 y anula los códigos/tokens pendientes en texto plano; desplegar junto con el código del OTP seguro.
 
 Las **fotos se guardan como BLOB en la BD** (`datos_imagen`): multer escribe el archivo temporal, el controlador lo lee con `fs.readFileSync`, lo inserta y borra el temporal. `ruta_archivo` es solo referencial.
 
@@ -137,8 +138,14 @@ Las **fotos se guardan como BLOB en la BD** (`datos_imagen`): multer escribe el 
 
 - Login genera JWT con payload `{ usuarioId }` (**no** `userId`), lo guarda en cookie `token` (httpOnly, sameSite strict, secure en producción, 15 días) **y** lo devuelve en el body para usarlo como `Authorization: Bearer <token>`.
 - El middleware lee primero el header `Authorization` y luego la cookie.
-- Registro: crea usuario (`rol` por defecto `cliente`), genera código de verificación de 6 dígitos (24 h) y lo envía por email. El login exige usuario verificado (`isVerified`).
-- Reset de contraseña: `resetToken` aleatorio + link a `CLIENT_URL`.
+- Registro: crea usuario **siempre con `rol = 'cliente'`** (el `rol` del body se ignora; los roles solo los cambia el superadmin con `PUT /usuarios/:usuarioId/rol`). Contraseña mínima de 8 caracteres en registro, reset y cambio.
+- El registro devuelve JWT y cookie, pero **`verificarToken` responde 403 `{ code: "EMAIL_NO_VERIFICADO" }` mientras `isVerified` sea falso** y `verificarTokenOpcional` lo trata como no autenticado. El login también exige `isVerified` (403 con el mismo `code`, solo si la contraseña es correcta).
+- OTP de verificación (`utils/otp.js`): 6 dígitos con `crypto.randomInt`, válido **15 min**, guardado como hash SHA-256 y comparado con `timingSafeEqual`. **Máximo 5 intentos** por código (`consumirIntentoVerificacion` incrementa de forma atómica antes de comparar). Se borra al verificar.
+- `POST /verificar-email` recibe `{ email, code }`; si no viene `email`, identifica al usuario por el JWT del registro. Todos los fallos devuelven el mismo mensaje genérico.
+- `POST /reenviar-codigo` (`{ email }` o JWT del registro): genera un código nuevo y reinicia intentos, como máximo uno cada 60 s; responde siempre lo mismo (no revela si el email existe).
+- Reset de contraseña: token de 32 bytes aleatorios en el link a `CLIENT_URL`; en BD se guarda su hash. 1 h, un solo uso.
+- Cambiar o restablecer la contraseña fija `passwordChangedAt`: los JWT con `iat` anterior dejan de valer (401). `POST /cambiar-password` emite un token nuevo (cookie y body).
+- Nunca usar `Math.random()` para códigos o tokens, ni guardarlos en claro.
 
 Roles: `superadmin > admin > tecnico > cliente`.
 
@@ -155,7 +162,7 @@ Roles: `superadmin > admin > tecnico > cliente`.
 
 Prefijo `/api`. Todo excepto auth pública, contacto y diagnóstico requiere token.
 
-**`/auth`**: `POST /registrar`, `POST /verificar-email`, `POST /iniciar-sesion`, `POST /olvide-contraseña`, `POST /restablecer-contraseña/:token` (públicas); `GET /verificar-autenticacion` (token opcional); `GET|PUT /perfil`, `POST /cambiar-password`, `POST /cerrar-sesion`; `GET /usuarios` (superadmin, admin); `PUT /usuarios/:usuarioId/rol` (superadmin).
+**`/auth`**: `POST /registrar`, `POST /verificar-email`, `POST /reenviar-codigo`, `POST /iniciar-sesion`, `POST /olvide-contraseña`, `POST /restablecer-contraseña/:token` (públicas, con rate limit propio, ver abajo); `GET /verificar-autenticacion` (token opcional); `GET|PUT /perfil`, `POST /cambiar-password`, `POST /cerrar-sesion`; `GET /usuarios` (superadmin, admin); `PUT /usuarios/:usuarioId/rol` (superadmin).
 
 **`/plantas`**: `GET /`, `GET /:id`, `GET /:id/completa` (filtradas); `GET /cliente/:clienteId`, `PUT /:id`, `DELETE /:id`, `POST /asignar`, `GET /usuario/:usuarioId`, `POST /:id/asignar-tecnicos`, `POST /:id/asignar-clientes` (superadmin, admin); `POST /` (solo superadmin); `GET /completas/completas` (superadmin).
 
@@ -173,7 +180,7 @@ Prefijo `/api`. Todo excepto auth pública, contacto y diagnóstico requiere tok
 
 **Diagnóstico**: `GET /` (índice), `GET /api/health` (BD + email), `GET /api/config`, `GET /api/email-status`.
 
-Rate limit global en `/api/`: 100 req / 15 min en producción, 1000 en desarrollo.
+Rate limit global en `/api/`: 100 req / 15 min en producción, 1000 en desarrollo. En `authRoutes.js`, por IP y ventana de 15 min (x10 fuera de producción): registro 5; verificar/reenviar código, olvido y restablecimiento 10 compartidos; login 10 intentos fallidos.
 
 ## CORS
 
@@ -188,7 +195,8 @@ Detectados durante el análisis; corregirlos solo si se pide.
 3. `corsUpload.js` guarda en la ruta relativa `uploads/incidencias/` (depende del directorio desde donde se lance node), mientras que `upload.js` usa una ruta absoluta.
 4. `seed.js` tiene la contraseña del superadmin en el código y la imprime por consola: cambiarla tras el primer login.
 5. `@sendgrid/mail` es una dependencia sin uso.
-6. Pendientes de la revisión de normalización (2026-12-05): fotos como LONGBLOB en la BD (mejor disco/S3 + ruta), materiales en texto libre sin catálogo, timestamps duplicados (`reportes.fecha`/`createdAt`, `plant_data.createdAt`/`updatedAt`), nombres camelCase/snake_case mezclados, sin `CHECK` (cantidad > 0, costo >= 0) y `mantenimientos.userId` que en realidad es el técnico asignado.
+6. `PUT /auth/perfil` permite cambiar el email sin volver a verificarlo.
+7. Pendientes de la revisión de normalización (2026-12-05): fotos como LONGBLOB en la BD (mejor disco/S3 + ruta), materiales en texto libre sin catálogo, timestamps duplicados (`reportes.fecha`/`createdAt`, `plant_data.createdAt`/`updatedAt`), nombres camelCase/snake_case mezclados, sin `CHECK` (cantidad > 0, costo >= 0) y `mantenimientos.userId` que en realidad es el técnico asignado.
 
 ## Al hacer cambios
 

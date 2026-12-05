@@ -11,26 +11,31 @@ export class Usuario {
         this.isVerified = usuario.isVerified || false;
         this.verificationToken = usuario.verificationToken;
         this.verificationTokenExpiresAt = usuario.verificationTokenExpiresAt;
+        this.verificationAttempts = usuario.verificationAttempts || 0;
         this.resetToken = usuario.resetToken;
         this.resetTokenExpiresAt = usuario.resetTokenExpiresAt;
+        this.passwordChangedAt = usuario.passwordChangedAt;
+        // Segundos Unix calculados en MySQL (misma zona horaria que NOW()), para invalidar JWT antiguos
+        this.passwordChangedTs = usuario.passwordChangedTs != null ? Number(usuario.passwordChangedTs) : null;
         this.lastLogin = usuario.lastLogin;
         this.createdAt = usuario.createdAt;
         this.updatedAt = usuario.updatedAt;
     }
 
     // Crear nuevo usuario
+    // verificationTokenHash: SHA-256 del código OTP. La expiración se calcula en MySQL.
     static async crear(datosUsuario) {
         try {
             const [resultado] = await pool.execute(
-                `INSERT INTO users (nombre, email, password_hash, rol, verificationToken, verificationTokenExpiresAt) 
-                 VALUES (?, ?, ?, ?, ?, ?)`,
+                `INSERT INTO users (nombre, email, password_hash, rol, verificationToken, verificationTokenExpiresAt, verificationAttempts) 
+                 VALUES (?, ?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL ? MINUTE), 0)`,
                 [
                     datosUsuario.nombre,
                     datosUsuario.email,
                     datosUsuario.password_hash,
                     datosUsuario.rol,
-                    datosUsuario.verificationToken,
-                    datosUsuario.verificationTokenExpiresAt
+                    datosUsuario.verificationTokenHash,
+                    Number(datosUsuario.minutosExpiracion)
                 ]
             );
 
@@ -44,7 +49,7 @@ export class Usuario {
     static async buscarPorId(id) {
         try {
             const [usuarios] = await pool.execute(
-                `SELECT * FROM users WHERE id = ?`,
+                `SELECT *, UNIX_TIMESTAMP(passwordChangedAt) AS passwordChangedTs FROM users WHERE id = ?`,
                 [id]
             );
 
@@ -76,30 +81,56 @@ export class Usuario {
         }
     }
 
-    // Buscar usuario por token de verificación
-    static async buscarPorTokenVerificacion(token) {
+    // Consume un intento de verificación de forma atómica.
+    // Devuelve true solo si el usuario tiene un código vigente y le quedan intentos;
+    // así, peticiones concurrentes no pueden superar el máximo.
+    static async consumirIntentoVerificacion(id, maxIntentos) {
         try {
-            const [usuarios] = await pool.execute(
-                `SELECT * FROM users WHERE verificationToken = ? AND verificationTokenExpiresAt > NOW()`,
-                [token]
+            const [resultado] = await pool.execute(
+                `UPDATE users
+                 SET verificationAttempts = verificationAttempts + 1
+                 WHERE id = ?
+                   AND isVerified = FALSE
+                   AND verificationToken IS NOT NULL
+                   AND verificationTokenExpiresAt > NOW()
+                   AND verificationAttempts < ?`,
+                [id, Number(maxIntentos)]
             );
-
-            if (usuarios.length === 0) {
-                return null;
-            }
-
-            return new Usuario(usuarios[0]);
+            return resultado.affectedRows > 0;
         } catch (error) {
-            throw new Error(`Error al buscar usuario por token de verificación: ${error.message}`);
+            throw new Error(`Error al registrar intento de verificación: ${error.message}`);
         }
     }
 
-    // Buscar usuario por token de restablecimiento
-    static async buscarPorTokenRestablecimiento(token) {
+    // Guarda un código de verificación nuevo (hash) y reinicia los intentos.
+    // Respeta un tiempo mínimo entre reenvíos; devuelve false si no se actualizó.
+    static async renovarTokenVerificacion(id, tokenHash, minutosExpiracion, segundosEntreReenvios) {
+        try {
+            const segundosMinimos = Number(minutosExpiracion) * 60 - Number(segundosEntreReenvios);
+            const [resultado] = await pool.execute(
+                `UPDATE users
+                 SET verificationToken = ?,
+                     verificationTokenExpiresAt = DATE_ADD(NOW(), INTERVAL ? MINUTE),
+                     verificationAttempts = 0,
+                     updatedAt = CURRENT_TIMESTAMP
+                 WHERE id = ?
+                   AND isVerified = FALSE
+                   AND (verificationTokenExpiresAt IS NULL
+                        OR verificationTokenExpiresAt < DATE_ADD(NOW(), INTERVAL ? SECOND))`,
+                [tokenHash, Number(minutosExpiracion), id, segundosMinimos]
+            );
+            return resultado.affectedRows > 0;
+        } catch (error) {
+            throw new Error(`Error al renovar token de verificación: ${error.message}`);
+        }
+    }
+
+    // Buscar usuario por token de restablecimiento (recibe el hash SHA-256 del token)
+    static async buscarPorTokenRestablecimiento(tokenHash) {
         try {
             const [usuarios] = await pool.execute(
                 `SELECT * FROM users WHERE resetToken = ? AND resetTokenExpiresAt > NOW()`,
-                [token]
+                [tokenHash]
             );
 
             if (usuarios.length === 0) {
@@ -120,6 +151,7 @@ export class Usuario {
                  SET isVerified = TRUE, 
                      verificationToken = NULL, 
                      verificationTokenExpiresAt = NULL,
+                     verificationAttempts = 0,
                      updatedAt = CURRENT_TIMESTAMP 
                  WHERE id = ?`,
                 [id]
@@ -144,15 +176,16 @@ export class Usuario {
     }
 
     // Establecer token de restablecimiento
-    static async establecerTokenRestablecimiento(id, token, expiracion) {
+    // Guarda el hash SHA-256 del token; la expiración se calcula en MySQL
+    static async establecerTokenRestablecimiento(id, tokenHash, minutosExpiracion) {
         try {
             await pool.execute(
                 `UPDATE users 
                  SET resetToken = ?, 
-                     resetTokenExpiresAt = ?,
+                     resetTokenExpiresAt = DATE_ADD(NOW(), INTERVAL ? MINUTE),
                      updatedAt = CURRENT_TIMESTAMP 
                  WHERE id = ?`,
-                [token, expiracion, id]
+                [tokenHash, Number(minutosExpiracion), id]
             );
         } catch (error) {
             throw new Error(`Error al establecer token de restablecimiento: ${error.message}`);
@@ -167,6 +200,7 @@ export class Usuario {
                  SET password_hash = ?, 
                      resetToken = NULL, 
                      resetTokenExpiresAt = NULL,
+                     passwordChangedAt = NOW(),
                      updatedAt = CURRENT_TIMESTAMP 
                  WHERE id = ?`,
                 [passwordHash, id]
