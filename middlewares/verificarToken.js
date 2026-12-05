@@ -44,7 +44,7 @@ export const verificarTokenOpcional = async (req, res, next) => {
     }
 
     // ✅ Opcional: verificar si el usuario está verificado
-    if (!usuario.estaVerificado) {
+    if (!usuario.isVerified) {
       logger.log('⚠️ [MIDDLEWARE] Usuario no verificado - continuando sin autenticación');
       req.usuarioId = null;
       req.usuario = null;
