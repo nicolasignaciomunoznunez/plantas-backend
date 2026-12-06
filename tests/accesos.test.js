@@ -207,6 +207,26 @@ describe("Cliente con planta", () => {
     assert.deepEqual(suyas.map((i) => Number(i.id)), [propia]);
   });
 
+  // Regresión: el formulario de incidencias del cliente carga sus plantas con
+  // GET /plantas/cliente/:id; si responde 403 el selector queda vacío y no puede reportar.
+  it("tras asignarle una planta, la ve en su lista y puede reportar en ella", async () => {
+    const nuevo = await crearUsuario("cliente");
+    const asignar = await como(adminA).post(`/api/plantas/${A}/asignar-clientes`, { clientesIds: [clienteA.id, nuevo.id] });
+    assert.equal(asignar.status, 200, JSON.stringify(asignar.body));
+
+    const c = como(nuevo);
+    for (const url of [`/api/plantas/cliente/${nuevo.id}`, "/api/plantas"]) {
+      const r = await c.get(url);
+      assert.equal(r.status, 200, `${url}: ${JSON.stringify(r.body)}`);
+      assert.deepEqual(lista(r.body).map((p) => Number(p.id)), [A], url);
+    }
+    const creada = await c.post("/api/incidencias", { plantId: A, titulo: "Baja presión", descripcion: "Presión baja en la red" });
+    assert.equal(creada.status, 201, JSON.stringify(creada.body));
+
+    // Pero no puede listar las plantas de otro cliente
+    assert.equal((await c.get(`/api/plantas/cliente/${clienteB.id}`)).status, 403);
+  });
+
   it("no edita incidencias ni registra datos, y solo ve datos de su planta", async () => {
     const c = como(clienteA);
     assert.equal((await c.put(`/api/incidencias/${incA}`, { titulo: "x" })).status, 403);

@@ -29,7 +29,8 @@ router.use(verificarToken);
 // ==================== RUTAS GENERALES DE PLANTAS ====================
 router.get("/", filtrarPlantasPorRol(), obtenerPlantas);
 router.get("/:id", filtrarPlantasPorRol(), obtenerPlanta);
-router.get("/cliente/:clienteId", verificarRol(['superadmin', 'admin']), filtrarPlantasPorRol(), obtenerPlantasCliente);
+// El cliente consulta sus propias plantas (formulario de incidencias); el controlador rechaza ids ajenos
+router.get("/cliente/:clienteId", verificarRol(['superadmin', 'admin', 'cliente']), filtrarPlantasPorRol(), obtenerPlantasCliente);
 
 // ==================== RUTAS DE GESTIÓN ====================
 // ✅ CORREGIDO: Solo superadmin puede crear plantas
