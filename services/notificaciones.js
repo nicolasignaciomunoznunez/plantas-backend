@@ -1,0 +1,80 @@
+// services/notificaciones.js - Avisos por correo cuando un trabajo queda terminado
+//
+// - Incidencia resuelta: a quien la reportó (si sigue con acceso a la planta) y a los admin de la planta.
+// - Mantenimiento completado: a los clientes y admin asignados a la planta.
+// Nunca se avisa a quien hizo el cambio, ni a cuentas sin verificar. El envío corre
+// después de responder: un fallo de correo no afecta la operación.
+import EmailService from "./BrevoService.js";
+import { Usuario } from "../models/usuarioModel.js";
+import { logger } from "../utils/logger.js";
+
+// Envíos en curso (las pruebas esperan a que terminen con esperarNotificaciones)
+const enCurso = new Set();
+
+const enSegundoPlano = (tarea) => {
+    const promesa = Promise.resolve()
+        .then(tarea)
+        .catch((error) => console.error("❌ [AVISOS] Error enviando avisos:", error.message))
+        .finally(() => enCurso.delete(promesa));
+    enCurso.add(promesa);
+};
+
+export const esperarNotificaciones = () => Promise.all([...enCurso]);
+
+// Une listas de usuarios sin repetir y sin el autor del cambio
+const destinatariosUnicos = (usuarios, actorId) => {
+    const vistos = new Map();
+    for (const u of usuarios) {
+        if (!u?.email || Number(u.id) === Number(actorId) || vistos.has(u.id)) continue;
+        vistos.set(u.id, u);
+    }
+    return [...vistos.values()];
+};
+
+const enviarATodos = async (destinatarios, enviar, etiqueta) => {
+    const resultados = await Promise.allSettled(destinatarios.map(enviar));
+    const fallidos = resultados.filter((r) => r.status === "rejected" || r.value?.success === false).length;
+    logger.log(`📧 [AVISOS] ${etiqueta}: ${destinatarios.length - fallidos}/${destinatarios.length} correos enviados`);
+};
+
+const incidenciaResuelta = async (incidencia, actorId) => {
+    const admins = await Usuario.obtenerPorPlantaYRoles(incidencia.plantId, ["admin"]);
+    const lista = [...admins];
+
+    // El que reportó: solo si está verificado y todavía tiene acceso a la planta
+    if (incidencia.userId) {
+        const reportante = await Usuario.buscarPorId(incidencia.userId);
+        if (reportante?.isVerified && await Usuario.tieneAccesoAPlanta(reportante.id, incidencia.plantId)) {
+            lista.unshift(reportante);
+        }
+    }
+
+    const destinatarios = destinatariosUnicos(lista, actorId);
+    await enviarATodos(
+        destinatarios,
+        (u) => EmailService.sendIncidenciaResueltaEmail(u.email, u.nombre, incidencia),
+        `incidencia ${incidencia.id} resuelta`
+    );
+};
+
+const mantenimientoCompletado = async (mantenimiento, actorId) => {
+    const usuarios = await Usuario.obtenerPorPlantaYRoles(mantenimiento.plantId, ["cliente", "admin"]);
+    const destinatarios = destinatariosUnicos(usuarios, actorId);
+    await enviarATodos(
+        destinatarios,
+        (u) => EmailService.sendMantenimientoCompletadoEmail(u.email, u.nombre, mantenimiento),
+        `mantenimiento ${mantenimiento.id} completado`
+    );
+};
+
+// Avisa solo cuando la incidencia PASA a resuelta (no si ya lo estaba)
+export const avisarSiIncidenciaResuelta = (antes, despues, actorId) => {
+    if (!despues || despues.estado !== "resuelto" || antes?.estado === "resuelto") return;
+    enSegundoPlano(() => incidenciaResuelta(despues, actorId));
+};
+
+// Avisa solo cuando el mantenimiento PASA a completado
+export const avisarSiMantenimientoCompletado = (antes, despues, actorId) => {
+    if (!despues || despues.estado !== "completado" || antes?.estado === "completado") return;
+    enSegundoPlano(() => mantenimientoCompletado(despues, actorId));
+};

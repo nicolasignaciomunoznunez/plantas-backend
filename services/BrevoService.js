@@ -303,8 +303,64 @@ const EMAIL_TEMPLATES = {
   </div>
 </body>
 </html>
+  `,
+
+  // Aviso de trabajo terminado (incidencia resuelta / mantenimiento completado).
+  // Todos los textos llegan ya escapados desde EmailService.
+  trabajoTerminado: ({ nombre, encabezado, intro, filas, url, textoBoton }) => `
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${encabezado}</title>
+</head>
+<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+  <div style="background: linear-gradient(to right, #4c66afff, #4c66afff); padding: 20px; text-align: center;">
+    <h1 style="color: white; margin: 0;">${encabezado}</h1>
+  </div>
+  <div style="background-color: #f9f9f9; padding: 30px; border-radius: 0 0 5px 5px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
+    <p>Hola${nombre ? ` <strong>${nombre}</strong>` : ''},</p>
+    <p>${intro}</p>
+    <div style="background-color: white; padding: 20px; border-radius: 5px; margin: 25px 0; border: 1px solid #e9ecef;">
+      <table style="width: 100%;">
+        ${filas.map(([etiqueta, valor]) => `
+        <tr>
+          <td style="padding: 8px 0; border-bottom: 1px solid #eee; vertical-align: top;"><strong>${etiqueta}:</strong></td>
+          <td style="padding: 8px 0; border-bottom: 1px solid #eee; text-align: right; white-space: pre-line;">${valor}</td>
+        </tr>`).join('')}
+      </table>
+    </div>
+    ${url ? `
+    <p style="text-align: center; margin: 25px 0;">
+      <a href="${url}" style="background-color: #4c66afff; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;">${textoBoton}</a>
+    </p>` : ''}
+    <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee;">
+      <p style="margin-bottom: 5px;">Saludos cordiales,</p>
+      <p style="font-weight: bold; color: #4c66afff; margin-top: 5px; font-size: 1.1em;">El equipo de InfraExpert</p>
+    </div>
+  </div>
+  <div style="text-align: center; margin-top: 20px; color: #888; font-size: 0.8em;">
+    <p>Este es un mensaje automático por favor no respondas este email</p>
+  </div>
+</body>
+</html>
   `
 };
+
+// Link a una sección de la plataforma (HashRouter: la ruta va tras "#/")
+export const urlPlataforma = (ruta) => {
+  const base = (process.env.CLIENT_URL || '').replace(/\/+$/, '');
+  return base ? `${base}/#/${ruta}` : '';
+};
+
+const fechaLegible = (fecha) => {
+  const d = fecha ? new Date(fecha) : new Date();
+  return isNaN(d.getTime()) ? '' : d.toLocaleString('es-CL', { timeZone: 'America/Santiago' });
+};
+
+// Asunto en una sola línea (el título lo escribe el usuario)
+const asunto = (texto) => String(texto).replace(/[\r\n]+/g, ' ').slice(0, 150);
 
 export class EmailService {
   static async sendEmail(to, subject, html, text = '') {
@@ -380,6 +436,54 @@ export class EmailService {
     const subject = 'Contraseña restablecida - Infraexpert';
     const html = EMAIL_TEMPLATES.passwordResetSuccess(escaparHtml(userName));
     const text = 'Tu contraseña ha sido restablecida exitosamente.';
+
+    return await this.sendEmail(email, subject, html, text);
+  }
+
+  // Aviso: incidencia resuelta
+  static async sendIncidenciaResueltaEmail(email, userName, incidencia) {
+    const titulo = incidencia.titulo || `#${incidencia.id}`;
+    const subject = asunto(`Incidencia resuelta: ${titulo} - Infraexpert`);
+    const filas = [
+      ['Incidencia', escaparHtml(titulo)],
+      ['Planta', escaparHtml(incidencia.plantaNombre || '')],
+      ['Resuelta el', escaparHtml(fechaLegible(incidencia.fechaResolucion))]
+    ];
+    if (incidencia.resumenTrabajo) filas.push(['Trabajo realizado', escaparHtml(incidencia.resumenTrabajo)]);
+    const url = urlPlataforma('incidencias');
+    const html = EMAIL_TEMPLATES.trabajoTerminado({
+      nombre: escaparHtml(userName),
+      encabezado: 'Incidencia resuelta',
+      intro: 'Te avisamos que una incidencia de tu planta quedó <strong>resuelta</strong>.',
+      filas,
+      url,
+      textoBoton: 'Ver incidencias'
+    });
+    const text = `La incidencia "${titulo}" de la planta ${incidencia.plantaNombre || ''} quedó resuelta.${url ? ` Revísala en ${url}` : ''}`;
+
+    return await this.sendEmail(email, subject, html, text);
+  }
+
+  // Aviso: mantenimiento completado
+  static async sendMantenimientoCompletadoEmail(email, userName, mantenimiento) {
+    const tipo = mantenimiento.tipo ? `Mantenimiento ${mantenimiento.tipo}` : 'Mantenimiento';
+    const subject = asunto(`${tipo} completado - ${mantenimiento.plantaNombre || 'Infraexpert'}`);
+    const filas = [
+      ['Tipo', escaparHtml(tipo)],
+      ['Planta', escaparHtml(mantenimiento.plantaNombre || '')],
+      ['Completado el', escaparHtml(fechaLegible(mantenimiento.fechaRealizada))]
+    ];
+    if (mantenimiento.descripcion) filas.push(['Detalle', escaparHtml(mantenimiento.descripcion)]);
+    const url = urlPlataforma('mantenimientos');
+    const html = EMAIL_TEMPLATES.trabajoTerminado({
+      nombre: escaparHtml(userName),
+      encabezado: 'Mantenimiento completado',
+      intro: 'Te avisamos que un mantenimiento de tu planta quedó <strong>completado</strong>.',
+      filas,
+      url,
+      textoBoton: 'Ver mantenimientos'
+    });
+    const text = `${tipo} de la planta ${mantenimiento.plantaNombre || ''} completado.${url ? ` Revísalo en ${url}` : ''}`;
 
     return await this.sendEmail(email, subject, html, text);
   }

@@ -422,6 +422,24 @@ static async obtenerTodos(limite = 50, pagina = 1, rol = null) {
         }
     }
 
+    // Usuarios verificados asignados a una planta con alguno de los roles (avisos por correo)
+    static async obtenerPorPlantaYRoles(plantaId, roles = []) {
+        try {
+            if (!roles.length) return [];
+            const marcadores = roles.map(() => '?').join(', ');
+            const [usuarios] = await pool.execute(
+                `SELECT u.id, u.nombre, u.email, u.rol
+                 FROM users u
+                 INNER JOIN usuario_plantas up ON up.usuario_id = u.id
+                 WHERE up.planta_id = ? AND u.isVerified = TRUE AND u.rol IN (${marcadores})`,
+                [plantaId, ...roles]
+            );
+            return usuarios;
+        } catch (error) {
+            throw new Error(`Error al obtener usuarios de la planta: ${error.message}`);
+        }
+    }
+
     // ✅ Verificar si usuario tiene acceso a planta específica
     static async tieneAccesoAPlanta(usuarioId, plantaId) {
         try {

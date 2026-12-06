@@ -6,6 +6,7 @@ import PDFDocument from 'pdfkit';
 import { logger } from "../utils/logger.js";
 import { esImagenValida } from "../utils/archivos.js";
 import { ESTADOS_INCIDENCIA, validarEnum, validarMateriales } from "../utils/validacion.js";
+import { avisarSiIncidenciaResuelta } from "../services/notificaciones.js";
 
 const TIPOS_FOTO = ['antes', 'despues'];
 
@@ -287,6 +288,7 @@ export const actualizarIncidencia = async (req, res) => {
             }
         }
 
+        const incidenciaAnterior = datosActualizados.estado !== undefined ? await Incidencia.buscarPorId(id) : null;
         const incidenciaActualizada = await Incidencia.actualizar(id, datosActualizados);
 
         res.status(200).json({
@@ -294,6 +296,7 @@ export const actualizarIncidencia = async (req, res) => {
             message: "Incidencia actualizada correctamente",
             incidencia: incidenciaActualizada
         });
+        if (incidenciaAnterior) avisarSiIncidenciaResuelta(incidenciaAnterior, incidenciaActualizada, req.usuarioId);
     } catch (error) {
         logger.log("Error al actualizar incidencia:", error);
         res.status(500).json({
@@ -328,6 +331,7 @@ export const cambiarEstadoIncidencia = async (req, res) => {
             });
         }
 
+        const incidenciaAnterior = await Incidencia.buscarPorId(id);
         const incidenciaActualizada = await Incidencia.cambiarEstado(id, estado);
 
         res.status(200).json({
@@ -335,6 +339,7 @@ export const cambiarEstadoIncidencia = async (req, res) => {
             message: `Incidencia marcada como ${estado}`,
             incidencia: incidenciaActualizada
         });
+        avisarSiIncidenciaResuelta(incidenciaAnterior, incidenciaActualizada, req.usuarioId);
     } catch (error) {
         logger.log("Error al cambiar estado de incidencia:", error);
         res.status(500).json({
@@ -570,6 +575,7 @@ export const completarIncidencia = async (req, res) => {
                 "También puedes descargarlo más tarde desde la lista de incidencias"
             ]
         });
+        avisarSiIncidenciaResuelta(incidencia, incidenciaCompletada, req.usuarioId);
 
     } catch (error) {
         logger.log("❌ Error al completar incidencia:", error);

@@ -7,6 +7,7 @@ import PDFDocument from 'pdfkit';
 import { logger } from "../utils/logger.js";
 import { esImagenValida } from "../utils/archivos.js";
 import { ESTADOS_MANTENIMIENTO, TIPOS_MANTENIMIENTO, validarEnum, validarMateriales } from "../utils/validacion.js";
+import { avisarSiMantenimientoCompletado } from "../services/notificaciones.js";
 
 const TIPOS_FOTO = ['antes', 'despues'];
 
@@ -310,6 +311,7 @@ export const actualizarMantenimiento = async (req, res) => {
             datosActualizados.userId = responsableId;
         }
 
+        const mantenimientoAnterior = datosActualizados.estado !== undefined ? await Mantenimiento.buscarPorId(id) : null;
         const mantenimientoActualizado = await Mantenimiento.actualizar(id, datosActualizados);
 
         res.status(200).json({
@@ -317,6 +319,7 @@ export const actualizarMantenimiento = async (req, res) => {
             message: "Mantenimiento actualizado correctamente",
             mantenimiento: mantenimientoActualizado
         });
+        if (mantenimientoAnterior) avisarSiMantenimientoCompletado(mantenimientoAnterior, mantenimientoActualizado, req.usuarioId);
     } catch (error) {
         logger.log("Error al actualizar mantenimiento:", error);
         res.status(500).json({
@@ -343,6 +346,7 @@ export const cambiarEstadoMantenimiento = async (req, res) => {
             return res.status(400).json({ success: false, message: errorEstado });
         }
 
+        const mantenimientoAnterior = await Mantenimiento.buscarPorId(id);
         const mantenimientoActualizado = await Mantenimiento.cambiarEstado(id, estado);
 
         res.status(200).json({
@@ -350,6 +354,7 @@ export const cambiarEstadoMantenimiento = async (req, res) => {
             message: `Mantenimiento marcado como ${estado}`,
             mantenimiento: mantenimientoActualizado
         });
+        avisarSiMantenimientoCompletado(mantenimientoAnterior, mantenimientoActualizado, req.usuarioId);
     } catch (error) {
         logger.log("Error al cambiar estado de mantenimiento:", error);
         res.status(500).json({
@@ -750,6 +755,7 @@ export const completarMantenimiento = async (req, res) => {
                 "Puedes descargar el reporte PDF usando el enlace proporcionado"
             ]
         });
+        avisarSiMantenimientoCompletado(mantenimiento, mantenimientoCompletado, req.usuarioId);
 
     } catch (error) {
         logger.log("Error al completar mantenimiento:", error);
