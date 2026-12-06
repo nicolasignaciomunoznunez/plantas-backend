@@ -11,7 +11,8 @@ const metodos = [
   "sendPasswordResetEmail",
   "sendPasswordResetConfirmation",
   "sendContactFormEmail",
-  "sendContactConfirmationEmail"
+  "sendContactConfirmationEmail",
+  "sendCotizacionEmail"
 ];
 
 for (const metodo of metodos) {
@@ -36,4 +37,12 @@ export const ultimoTokenReset = (email) => {
     (c) => c.metodo === "sendPasswordResetEmail" && c.args[0] === email
   );
   return correo?.args[1];
+};
+
+// Último token del link de cotización enviado a ese email
+export const ultimoTokenCotizacion = (email) => {
+  const correo = [...bandeja].reverse().find(
+    (c) => c.metodo === "sendCotizacionEmail" && c.args[0] === email
+  );
+  return correo?.args[3];
 };

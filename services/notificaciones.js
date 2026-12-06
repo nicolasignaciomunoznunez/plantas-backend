@@ -78,3 +78,23 @@ export const avisarSiMantenimientoCompletado = (antes, despues, actorId) => {
     if (!despues || despues.estado !== "completado" || antes?.estado === "completado") return;
     enSegundoPlano(() => mantenimientoCompletado(despues, actorId));
 };
+
+// Cotización aprobada o rechazada: a quien la creó y a los admin de la planta
+const cotizacionRespondida = async (cotizacion, actorId) => {
+    const admins = await Usuario.obtenerPorPlantaYRoles(cotizacion.plantId, ["admin"]);
+    const lista = [...admins];
+    const creador = await Usuario.buscarPorId(cotizacion.creadoPor);
+    if (creador?.isVerified) lista.unshift(creador);
+
+    const destinatarios = destinatariosUnicos(lista, actorId);
+    await enviarATodos(
+        destinatarios,
+        (u) => EmailService.sendCotizacionRespondidaEmail(u.email, u.nombre, cotizacion),
+        `cotización ${cotizacion.numero} ${cotizacion.estado}`
+    );
+};
+
+export const avisarCotizacionRespondida = (cotizacion, actorId = null) => {
+    if (!cotizacion || !["aprobada", "rechazada"].includes(cotizacion.estado)) return;
+    enSegundoPlano(() => cotizacionRespondida(cotizacion, actorId));
+};

@@ -30,3 +30,28 @@ export const validarMateriales = (materiales, campoNombre = 'nombre') => {
     }
     return null;
 };
+
+export const ESTADOS_COTIZACION = ['borrador', 'enviada', 'aprobada', 'rechazada', 'vencida'];
+export const DESTINOS_COTIZACION = ['incidencia', 'mantenimiento'];
+
+// Ítems de cotización: 1 a 100, cada uno { descripcion, cantidad > 0, unidad, precio_unitario >= 0 }.
+// Precios netos en pesos (CLP): se aceptan enteros.
+export const validarItemsCotizacion = (items) => {
+    if (!Array.isArray(items) || items.length === 0) return 'La cotización debe tener al menos un ítem';
+    if (items.length > 100) return 'La cotización no puede tener más de 100 ítems';
+    for (const [i, item] of items.entries()) {
+        const n = i + 1;
+        if (!item || typeof item !== 'object') return `Ítem ${n}: formato inválido`;
+        if (typeof item.descripcion !== 'string' || !item.descripcion.trim()) return `Ítem ${n}: descripcion es requerida`;
+        if (item.descripcion.trim().length > 500) return `Ítem ${n}: descripcion no puede superar 500 caracteres`;
+        const cantidad = Number(item.cantidad);
+        if (!Number.isFinite(cantidad) || cantidad <= 0 || cantidad > 99999999) return `Ítem ${n}: cantidad debe ser un número mayor que 0`;
+        if (typeof item.unidad !== 'string' || !item.unidad.trim()) return `Ítem ${n}: unidad es requerida`;
+        if (item.unidad.trim().length > 100) return `Ítem ${n}: unidad no puede superar 100 caracteres`;
+        const precio = Number(item.precio_unitario);
+        if (item.precio_unitario === '' || item.precio_unitario === null || !Number.isInteger(precio) || precio < 0 || precio > 1e12) {
+            return `Ítem ${n}: precio_unitario debe ser un entero en pesos mayor o igual a 0`;
+        }
+    }
+    return null;
+};

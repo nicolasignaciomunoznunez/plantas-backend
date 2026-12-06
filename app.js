@@ -15,6 +15,7 @@ import incidenciaRoutes from "./routes/incidenciaRoutes.js";
 import mantenimientoRoutes from "./routes/mantenimientoRoutes.js";
 import reporteRoutes from "./routes/reporteRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
+import cotizacionRoutes from "./routes/cotizacionRoutes.js";
 
 // ✅ NUEVO: Importar rutas de contacto
 import contactRoutes from "./routes/contactRoutes.js";
@@ -167,6 +168,7 @@ app.use("/api/incidencias", incidenciaRoutes);
 app.use("/api/mantenimientos", mantenimientoRoutes);
 app.use("/api/reportes", reporteRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/cotizaciones", cotizacionRoutes);
 
 // ✅ NUEVO: Rutas de contacto
 app.use("/api/contact", contactLimiter, contactRoutes);

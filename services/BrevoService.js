@@ -359,6 +359,13 @@ const fechaLegible = (fecha) => {
   return isNaN(d.getTime()) ? '' : d.toLocaleString('es-CL', { timeZone: 'America/Santiago' });
 };
 
+const fechaCorta = (fecha) => {
+  const d = fecha ? new Date(fecha) : null;
+  return d && !isNaN(d.getTime()) ? d.toLocaleDateString('es-CL', { timeZone: 'America/Santiago' }) : '';
+};
+
+const montoCLP = (monto) => `$${Math.round(Number(monto) || 0).toLocaleString('es-CL')}`;
+
 // Asunto en una sola línea (el título lo escribe el usuario)
 const asunto = (texto) => String(texto).replace(/[\r\n]+/g, ' ').slice(0, 150);
 
@@ -484,6 +491,64 @@ export class EmailService {
       textoBoton: 'Ver mantenimientos'
     });
     const text = `${tipo} de la planta ${mantenimiento.plantaNombre || ''} completado.${url ? ` Revísalo en ${url}` : ''}`;
+
+    return await this.sendEmail(email, subject, html, text);
+  }
+
+  // Cotización enviada al cliente: link público para revisar y aprobar sin iniciar sesión
+  static async sendCotizacionEmail(email, userName, cotizacion, token) {
+    const url = urlPlataforma(`cotizacion/${encodeURIComponent(token)}`);
+    const subject = asunto(`Cotización ${cotizacion.numero}: ${cotizacion.titulo} - Infraexpert`);
+    const filas = [
+      ['Cotización', escaparHtml(cotizacion.numero)],
+      ['Trabajo', escaparHtml(cotizacion.titulo)],
+      ['Planta / sitio', escaparHtml(cotizacion.plantaNombre || '')],
+      ['Total (IVA incluido)', escaparHtml(montoCLP(cotizacion.total))],
+      ['Válida hasta', escaparHtml(fechaCorta(cotizacion.fechaVencimiento))]
+    ];
+    const html = EMAIL_TEMPLATES.trabajoTerminado({
+      nombre: escaparHtml(userName),
+      encabezado: 'Tienes una cotización',
+      intro: 'Te enviamos una cotización. Puedes revisarla, descargar el PDF y <strong>aprobarla o rechazarla con un clic</strong>, sin iniciar sesión.',
+      filas,
+      url,
+      textoBoton: 'Revisar cotización'
+    });
+    const text = `Cotización ${cotizacion.numero} (${cotizacion.titulo}) por ${montoCLP(cotizacion.total)} IVA incluido. Revísala y apruébala en ${url}`;
+
+    return await this.sendEmail(email, subject, html, text);
+  }
+
+  // Aviso al equipo: el cliente aprobó o rechazó una cotización
+  static async sendCotizacionRespondidaEmail(email, userName, cotizacion) {
+    const aprobada = cotizacion.estado === 'aprobada';
+    const subject = asunto(`Cotización ${cotizacion.numero} ${aprobada ? 'aprobada' : 'rechazada'} - Infraexpert`);
+    const filas = [
+      ['Cotización', escaparHtml(cotizacion.numero)],
+      ['Cliente', escaparHtml(cotizacion.clienteNombre)],
+      ['Planta / sitio', escaparHtml(cotizacion.plantaNombre || '')],
+      ['Total', escaparHtml(montoCLP(cotizacion.total))]
+    ];
+    if (!aprobada && cotizacion.motivoRechazo) filas.push(['Motivo', escaparHtml(cotizacion.motivoRechazo)]);
+    if (aprobada) {
+      filas.push(['Trabajo creado', cotizacion.destino === 'mantenimiento'
+        ? `Mantenimiento #${escaparHtml(cotizacion.mantenimientoId)}`
+        : `Incidencia #${escaparHtml(cotizacion.incidenciaId)}`]);
+    }
+    const url = urlPlataforma(aprobada
+      ? (cotizacion.destino === 'mantenimiento' ? 'mantenimientos' : 'incidencias')
+      : 'cotizaciones');
+    const html = EMAIL_TEMPLATES.trabajoTerminado({
+      nombre: escaparHtml(userName),
+      encabezado: aprobada ? 'Cotización aprobada' : 'Cotización rechazada',
+      intro: aprobada
+        ? 'El cliente <strong>aprobó</strong> la cotización. Ya se creó el trabajo pendiente; falta asignarle un técnico.'
+        : 'El cliente <strong>rechazó</strong> la cotización.',
+      filas,
+      url,
+      textoBoton: aprobada ? 'Ver el trabajo' : 'Ver cotizaciones'
+    });
+    const text = `La cotización ${cotizacion.numero} de ${cotizacion.clienteNombre} fue ${aprobada ? 'aprobada' : 'rechazada'}.`;
 
     return await this.sendEmail(email, subject, html, text);
   }
