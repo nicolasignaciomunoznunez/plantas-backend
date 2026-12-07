@@ -1,5 +1,7 @@
 // Intercepta los envíos de EmailService: guarda los correos en memoria
 // para que las pruebas lean, por ejemplo, el código OTP enviado.
+// Los push también se interceptan (ninguna prueba llama a Expo)
+import "./push.js";
 import EmailService from "../../services/BrevoService.js";
 
 export const bandeja = [];
