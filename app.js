@@ -23,6 +23,7 @@ import { logger } from "./utils/logger.js";
 import { allowedOrigins, aplicarCabecerasCors } from "./config/cors.js";
 import { limpiarArchivosTemporales } from "./utils/archivos.js";
 import { autenticarYAutorizar } from "./middlewares/verificarToken.js";
+import { limitadorApi } from "./middlewares/limiteSolicitudes.js";
 
 
 const app = express();
@@ -114,19 +115,9 @@ const contactLimiter = rateLimit({
   skipSuccessfulRequests: false
 });
 
-const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutos
-  max: process.env.NODE_ENV === 'production' ? 100 : 1000, // Límites diferentes
-  message: { 
-    success: false, 
-    message: 'Demasiadas solicitudes desde esta IP, por favor intente después de 15 minutos' 
-  },
-  standardHeaders: true,
-  legacyHeaders: false
-});
-
-// Aplicar rate limiting
-app.use('/api/', apiLimiter);
+// Global de /api: por usuario si trae un JWT válido, si no por IP
+// (ver middlewares/limiteSolicitudes.js)
+app.use('/api/', limitadorApi);
 
 // ==================== LOGGING MEJORADO ====================
 app.use((req, res, next) => {
