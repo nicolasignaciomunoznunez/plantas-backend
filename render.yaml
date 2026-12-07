@@ -1,0 +1,73 @@
+# Blueprint de Render (https://render.com/docs/blueprint-spec).
+# Render → New → Blueprint → elige este repo. Las variables con "sync: false"
+# te las pide Render al crear el servicio: nunca pongas secretos en este archivo.
+# Guía completa: docs/despliegue-render.md
+services:
+  - type: web
+    name: plantas-backend
+    runtime: node
+    plan: free
+    region: virginia
+    branch: main
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+
+      # Base de datos (TiDB Cloud Starter: puerto 4000 y TLS obligatorio)
+      - key: MYSQLHOST
+        sync: false
+      - key: MYSQLPORT
+        value: "4000"
+      - key: MYSQLUSER
+        sync: false
+      - key: MYSQLPASSWORD
+        sync: false
+      - key: MYSQLDATABASE
+        value: infraexpertdb
+      - key: MYSQL_SSL
+        value: "true"
+      # TiDB admite como máximo 6 MB por fila: las fotos van dentro de la BD
+      - key: MAX_FOTO_MB
+        value: "5"
+
+      # Sesión (JWT). Render genera un secreto aleatorio largo.
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 15d
+      # Frontend en otro dominio (Vercel/Netlify): la cookie necesita SameSite=None
+      - key: COOKIE_SAMESITE
+        value: none
+
+      # Frontend: URL para los enlaces de los correos y orígenes CORS extra
+      - key: CLIENT_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+
+      # Proxies de Render delante de la app (ver guía, paso "Comprobar la IP")
+      - key: TRUST_PROXY
+        value: "3"
+
+      # Correo (Brevo SMTP). El plan gratis de Render bloquea los puertos
+      # 25, 465 y 587: Brevo también escucha en 2525.
+      - key: EMAIL_HOST
+        value: smtp-relay.brevo.com
+      - key: EMAIL_PORT
+        value: "2525"
+      - key: EMAIL_USER
+        sync: false
+      - key: EMAIL_APP_PASSWORD
+        sync: false
+      - key: EMAIL_FROM_ADDRESS
+        sync: false
+      - key: EMAIL_FROM_NAME
+        value: InfraExpert
+      - key: CONTACT_EMAIL
+        sync: false
