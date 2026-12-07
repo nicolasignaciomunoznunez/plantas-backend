@@ -98,3 +98,19 @@ export const avisarCotizacionRespondida = (cotizacion, actorId = null) => {
     if (!cotizacion || !["aprobada", "rechazada"].includes(cotizacion.estado)) return;
     enSegundoPlano(() => cotizacionRespondida(cotizacion, actorId));
 };
+
+// Solicitud de cotización de un cliente: a los admin de la planta
+const solicitudCotizacion = async (solicitud) => {
+    const admins = await Usuario.obtenerPorPlantaYRoles(solicitud.plantId, ["admin"]);
+    const destinatarios = destinatariosUnicos(admins, solicitud.clienteId);
+    await enviarATodos(
+        destinatarios,
+        (u) => EmailService.sendSolicitudCotizacionEmail(u.email, u.nombre, solicitud),
+        `solicitud de cotización ${solicitud.id}`
+    );
+};
+
+export const avisarSolicitudCotizacion = (solicitud) => {
+    if (!solicitud) return;
+    enSegundoPlano(() => solicitudCotizacion(solicitud));
+};

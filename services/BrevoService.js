@@ -519,6 +519,29 @@ export class EmailService {
     return await this.sendEmail(email, subject, html, text);
   }
 
+  // Aviso al equipo: un cliente pidió una cotización
+  static async sendSolicitudCotizacionEmail(email, userName, solicitud) {
+    const subject = asunto(`Solicitud de cotización: ${solicitud.titulo} - Infraexpert`);
+    const filas = [
+      ['Cliente', escaparHtml(`${solicitud.clienteNombre || ''} (${solicitud.clienteEmail || ''})`)],
+      ['Planta / sitio', escaparHtml(solicitud.plantaNombre || '')],
+      ['Trabajo', escaparHtml(solicitud.titulo)],
+      ['Detalle', escaparHtml(solicitud.descripcion)]
+    ];
+    const url = urlPlataforma('cotizaciones');
+    const html = EMAIL_TEMPLATES.trabajoTerminado({
+      nombre: escaparHtml(userName),
+      encabezado: 'Nueva solicitud de cotización',
+      intro: 'Un cliente <strong>pidió una cotización</strong>. Puedes prepararla desde la sección Cotizaciones.',
+      filas,
+      url,
+      textoBoton: 'Preparar cotización'
+    });
+    const text = `${solicitud.clienteNombre || 'Un cliente'} pidió una cotización para ${solicitud.plantaNombre || ''}: ${solicitud.titulo}.${url ? ` Prepárala en ${url}` : ''}`;
+
+    return await this.sendEmail(email, subject, html, text);
+  }
+
   // Aviso al equipo: el cliente aprobó o rechazó una cotización
   static async sendCotizacionRespondidaEmail(email, userName, cotizacion) {
     const aprobada = cotizacion.estado === 'aprobada';

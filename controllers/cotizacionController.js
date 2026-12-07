@@ -1,5 +1,6 @@
 import { Cotizacion } from "../models/cotizacionModel.js";
 import { Usuario } from "../models/usuarioModel.js";
+import { SolicitudCotizacion } from "../models/solicitudCotizacionModel.js";
 import EmailService from "../services/BrevoService.js";
 import { enviarPdfCotizacion } from "../services/pdfCotizacion.js";
 import { avisarCotizacionRespondida } from "../services/notificaciones.js";
@@ -145,10 +146,29 @@ export const crearCotizacion = async (req, res) => {
         const { error, status, datos } = await validarCuerpo(req);
         if (error) return res.status(status || 400).json({ success: false, message: error });
 
-        const cotizacion = await Cotizacion.crear({ ...datos, creadoPor: req.usuarioId });
+        // Respuesta a una solicitud del cliente: debe seguir pendiente y ser de la misma planta
+        const solicitudId = req.body?.solicitudId ? Number(req.body.solicitudId) : null;
+        if (solicitudId) {
+            const solicitud = await SolicitudCotizacion.buscarPorId(solicitudId);
+            if (!solicitud) return res.status(404).json({ success: false, message: "Solicitud no encontrada" });
+            if (!(await puedeAccederPlanta(req, solicitud.plantId))) {
+                return res.status(403).json({ success: false, message: "No tienes acceso a la planta de esta solicitud" });
+            }
+            if (solicitud.estado !== "pendiente") {
+                return res.status(409).json({ success: false, message: "La solicitud ya fue atendida" });
+            }
+            if (solicitud.plantId !== datos.plantId) {
+                return res.status(400).json({ success: false, message: "La cotización debe ser de la misma planta que la solicitud" });
+            }
+        }
+
+        const cotizacion = await Cotizacion.crear({ ...datos, solicitudId, creadoPor: req.usuarioId });
         logger.log(`✅ [COTIZACIÓN] ${cotizacion.numero} creada por usuario ${req.usuarioId}`);
         res.status(201).json({ success: true, message: "Cotización creada en borrador", cotizacion });
     } catch (error) {
+        if (error.codigo === "SOLICITUD_ATENDIDA") {
+            return res.status(409).json({ success: false, message: "La solicitud ya fue atendida" });
+        }
         console.error("❌ Error creando cotización:", error);
         res.status(500).json({ success: false, message: error.message });
     }

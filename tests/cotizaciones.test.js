@@ -299,3 +299,79 @@ describe("Accesos del equipo", () => {
     assert.equal((await como(adminA).delete(`/api/cotizaciones/${aprobada.id}`)).status, 400);
   });
 });
+
+describe("Solicitudes de cotización del cliente", () => {
+  const pedir = (usuario, extra = {}) => como(usuario).post("/api/cotizaciones/solicitudes", {
+    plantId: A, titulo: "Revisar bomba", descripcion: "La bomba hace ruido al partir", ...extra
+  });
+
+  it("el cliente pide una cotización y avisa por correo a los admin de la planta", async () => {
+    await esperarNotificaciones();
+    bandeja.length = 0;
+    const r = await pedir(clienteA);
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal(r.body.solicitud.estado, "pendiente");
+    assert.equal(r.body.solicitud.clienteId, clienteA.id);
+    await esperarNotificaciones();
+    const para = bandeja.filter((m) => m.metodo === "sendEmail").map((m) => m.args[0]);
+    assert.deepEqual(para, [adminA.email]);
+  });
+
+  it("valida datos, planta y rol", async () => {
+    assert.equal((await pedir(clienteA, { titulo: "" })).status, 400);
+    assert.equal((await pedir(clienteA, { descripcion: " " })).status, 400);
+    assert.equal((await pedir(clienteA, { plantId: "x" })).status, 400);
+    assert.equal((await pedir(clienteA, { plantId: B })).status, 403);
+    assert.equal((await pedir(adminA)).status, 403);
+    assert.equal((await pedir(tecnicoA)).status, 403);
+  });
+
+  it("cada uno ve solo lo que le toca", async () => {
+    await pedir(clienteB, { plantId: B });
+    const delCliente = lista((await como(clienteA).get("/api/cotizaciones/solicitudes")).body);
+    assert.ok(delCliente.length > 0 && delCliente.every((s) => s.clienteId === clienteA.id));
+    const delAdminA = lista((await como(adminA).get("/api/cotizaciones/solicitudes")).body);
+    assert.ok(delAdminA.length > 0 && delAdminA.every((s) => s.plantId === A));
+    assert.equal((await como(tecnicoA).get("/api/cotizaciones/solicitudes")).status, 403);
+  });
+
+  it("el admin la convierte en cotización: queda cotizada y enlazada; no se puede usar dos veces", async () => {
+    const { body } = await pedir(clienteA, { titulo: "Cambio de flotador" });
+    const solicitud = body.solicitud;
+
+    // Otra planta → 400; admin de otra planta → 403
+    assert.equal((await como(adminA).post("/api/cotizaciones", cuerpo({ plantId: B, clienteId: clienteB.id, solicitudId: solicitud.id }))).status, 403);
+    assert.equal((await como(adminB).post("/api/cotizaciones", { ...cuerpo({ plantId: B, clienteId: clienteB.id }), solicitudId: solicitud.id })).status, 403);
+
+    const c = await crear({ clienteId: clienteA.id, solicitudId: solicitud.id });
+    const [fila] = await consultar("SELECT estado, cotizacionId, atendidaPor FROM solicitudes_cotizacion WHERE id = ?", [solicitud.id]);
+    assert.equal(fila.estado, "cotizada");
+    assert.equal(fila.cotizacionId, c.id);
+    assert.equal(fila.atendidaPor, adminA.id);
+
+    const otra = await como(adminA).post("/api/cotizaciones", cuerpo({ clienteId: clienteA.id, solicitudId: solicitud.id }));
+    assert.equal(otra.status, 409);
+
+    const vista = lista((await como(clienteA).get("/api/cotizaciones/solicitudes")).body).find((s) => s.id === solicitud.id);
+    assert.equal(vista.cotizacionNumero, c.numero);
+  });
+
+  it("el admin puede descartarla con motivo, solo una vez y solo en sus plantas", async () => {
+    const { body } = await pedir(clienteA, { titulo: "Pintar sala" });
+    assert.equal((await como(adminB).post(`/api/cotizaciones/solicitudes/${body.solicitud.id}/descartar`)).status, 403);
+    assert.equal((await como(clienteA).post(`/api/cotizaciones/solicitudes/${body.solicitud.id}/descartar`)).status, 403);
+    const r = await como(adminA).post(`/api/cotizaciones/solicitudes/${body.solicitud.id}/descartar`, { motivo: "No hacemos pintura" });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.solicitud.estado, "descartada");
+    assert.equal(r.body.solicitud.motivoDescarte, "No hacemos pintura");
+    assert.equal((await como(adminA).post(`/api/cotizaciones/solicitudes/${body.solicitud.id}/descartar`)).status, 409);
+    assert.equal((await como(adminA).post("/api/cotizaciones/solicitudes/999999/descartar")).status, 404);
+  });
+
+  it("limita las solicitudes pendientes por cliente", async () => {
+    const clienteC = await crearUsuario("cliente");
+    await asignarPlanta(clienteC.id, A);
+    for (let i = 0; i < 10; i++) assert.equal((await pedir(clienteC)).status, 201);
+    assert.equal((await pedir(clienteC)).status, 429);
+  });
+});

@@ -1,5 +1,6 @@
 import { pool } from "../db/connectDB.js";
 import { enteroAcotado } from "../utils/paginacion.js";
+import { SolicitudCotizacion } from "./solicitudCotizacionModel.js";
 
 export const TASA_IVA = 19;
 
@@ -121,10 +122,24 @@ export class Cotizacion {
                 ]
             );
             await this.insertarItems(conexion, resultado.insertId, items);
+
+            // Si responde a una solicitud del cliente, la marca como cotizada en la misma transacción
+            if (datos.solicitudId) {
+                const atendida = await SolicitudCotizacion.atender(datos.solicitudId, {
+                    estado: 'cotizada', cotizacionId: resultado.insertId, atendidaPor: datos.creadoPor
+                }, conexion);
+                if (!atendida) {
+                    const error = new Error('La solicitud ya fue atendida');
+                    error.codigo = 'SOLICITUD_ATENDIDA';
+                    throw error;
+                }
+            }
+
             await conexion.commit();
             return await this.buscarPorId(resultado.insertId);
         } catch (error) {
             await conexion.rollback();
+            if (error.codigo) throw error;
             throw new Error(`Error al crear cotización: ${error.message}`);
         } finally {
             conexion.release();
