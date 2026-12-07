@@ -23,6 +23,7 @@ import {
 } from "../controllers/mantenimientoController.js";
 import { verificarToken, verificarRol } from "../middlewares/verificarToken.js";
 import { filtrarPlantasPorRol, exigirAccesoPlanta, exigirAccesoRecurso } from "../middlewares/verificarPlantaRol.js";
+import { idempotencia } from "../middlewares/idempotencia.js";
 import { uploadMantenimientos, conErroresDeSubida } from "../middlewares/upload.js";
 
 const router = express.Router();
@@ -69,6 +70,7 @@ router.post("/:id/fotos",
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
     exigirAccesoRecurso('mantenimiento'),
+    idempotencia(),
     conErroresDeSubida(uploadMantenimientos.array('fotos', 10)),
     subirFotos
 );
@@ -92,6 +94,7 @@ router.post("/:id/materiales",
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
     exigirAccesoRecurso('mantenimiento'),
+    idempotencia(),
     agregarMateriales
 );
 
@@ -107,6 +110,7 @@ router.post("/",
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Para validar la plantaId del body
     exigirAccesoPlanta('body.plantId'),
+    idempotencia(),
     crearMantenimiento
 );
 
@@ -121,6 +125,7 @@ router.post("/:id/completar",
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
     exigirAccesoRecurso('mantenimiento'),
+    idempotencia(),
     conErroresDeSubida(uploadMantenimientos.array('fotos', 10)), 
     completarMantenimiento
 );
@@ -145,6 +150,7 @@ router.post("/:id/checklist",
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
     exigirAccesoRecurso('mantenimiento'),
+    idempotencia(),
     agregarItemChecklist
 );
 

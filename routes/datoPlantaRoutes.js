@@ -7,6 +7,7 @@ import {
 } from "../controllers/datoPlantaController.js";
 import { verificarToken, verificarRol } from "../middlewares/verificarToken.js";
 import { filtrarPlantasPorRol, exigirAccesoPlanta } from "../middlewares/verificarPlantaRol.js";
+import { idempotencia } from "../middlewares/idempotencia.js";
 
 const router = express.Router();
 
@@ -18,6 +19,7 @@ router.post("/",
     verificarRol(['admin', 'tecnico']),
     filtrarPlantasPorRol(),
     exigirAccesoPlanta('body.plantId'),
+    idempotencia(),
     crearDato
 );
 

@@ -20,6 +20,7 @@ import {
 } from "../controllers/incidenciaController.js";
 import { verificarToken, verificarRol } from "../middlewares/verificarToken.js";
 import { filtrarPlantasPorRol, exigirAccesoPlanta, exigirAccesoRecurso } from "../middlewares/verificarPlantaRol.js";
+import { idempotencia } from "../middlewares/idempotencia.js";
 import { 
     uploadCorsMiddleware, 
     uploadMultiple, 
@@ -43,6 +44,7 @@ router.post("/:id/fotos",
     verificarRol(['admin', 'tecnico']), // 2. Verificar permisos
     filtrarPlantasPorRol(),         // 3. Verificar acceso a planta
     exigirAccesoRecurso('incidencia'),
+    idempotencia(),                 // Reintentos de la app móvil sin duplicar fotos
     (req, res, next) => {           // 4. Multer como función middleware
         logger.log('📤 [MULTER] Procesando archivos...');
         uploadMultiple(req, res, (err) => {
@@ -82,6 +84,7 @@ router.post("/:id/materiales",
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(),
     exigirAccesoRecurso('incidencia'),
+    idempotencia(),
     agregarMateriales
 );
 
@@ -152,6 +155,7 @@ router.delete("/:id",
 router.post("/", 
     filtrarPlantasPorRol(),
     exigirAccesoPlanta('body.plantId'),
+    idempotencia(),
     crearIncidencia
 );
 
