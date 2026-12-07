@@ -21,7 +21,7 @@ export const allowedOrigins = [
 
 export const esOrigenPermitido = (origin) => !!origin && allowedOrigins.includes(origin);
 
-export const CORS_ALLOWED_HEADERS = 'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Auth-Token, x-auth-token';
+export const CORS_ALLOWED_HEADERS = 'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Auth-Token, x-auth-token, Idempotency-Key';
 export const CORS_ALLOWED_METHODS = 'GET, POST, PUT, DELETE, PATCH, OPTIONS';
 
 // Por defecto CORS es estricto: los orígenes que no están en la lista no
