@@ -18,7 +18,8 @@ import {
     eliminarFoto,
     eliminarMaterial,
     generarReportePDF,
-    obtenerMantenimientosResumen
+    obtenerMantenimientosResumen,
+    obtenerImagenFoto
 } from "../controllers/mantenimientoController.js";
 import { verificarToken, verificarRol } from "../middlewares/verificarToken.js";
 import { filtrarPlantasPorRol, exigirAccesoPlanta, exigirAccesoRecurso } from "../middlewares/verificarPlantaRol.js";
@@ -70,6 +71,13 @@ router.post("/:id/fotos",
     exigirAccesoRecurso('mantenimiento'),
     conErroresDeSubida(uploadMantenimientos.array('fotos', 10)),
     subirFotos
+);
+
+// Imagen de una foto: el detalle trae `url` en cada foto, no los bytes
+router.get("/:id/fotos/:fotoId/imagen",
+    filtrarPlantasPorRol(),
+    exigirAccesoRecurso('mantenimiento'),
+    obtenerImagenFoto
 );
 
 router.delete("/:id/fotos/:fotoId", 

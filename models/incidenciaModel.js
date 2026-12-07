@@ -441,7 +441,10 @@ static async obtenerEstadisticasPorPlanta(filtros = {}) {
 }
 
 
-static async buscarCompletaPorId(id) {
+// Detalle con fotos (sin los bytes) y materiales.
+// conImagenes: true solo para el PDF, que necesita los bytes de cada foto.
+// El JSON trae en cada foto la `url` (relativa a /api) para pedir su imagen.
+static async buscarCompletaPorId(id, { conImagenes = false } = {}) {
     try {
         const [incidencias] = await pool.execute(
             `SELECT i.*, u.nombre as usuarioNombre, p.nombre as plantaNombre 
@@ -459,13 +462,18 @@ static async buscarCompletaPorId(id) {
         const incidencia = new Incidencia(incidencias[0]);
         
         // ✅ CORREGIDO: Usar incidencia_id (con guión bajo)
+        const columnaImagen = conImagenes ? 'datos_imagen' : 'LENGTH(datos_imagen) AS bytes';
         const [fotos] = await pool.execute(
-            `SELECT id, tipo, ruta_archivo, descripcion, datos_imagen, created_at
-             FROM incidencia_fotos 
-             WHERE incidencia_id = ?  -- ✅ CAMBIADO: incidenciaId → incidencia_id
+            `SELECT id, tipo, ruta_archivo, descripcion, ${columnaImagen}, created_at
+             FROM incidencia_fotos
+             WHERE incidencia_id = ?
              ORDER BY tipo, created_at`,
             [id]
         );
+        for (const foto of fotos) {
+            foto.url = `/incidencias/${id}/fotos/${foto.id}/imagen`;
+            if (!conImagenes) foto.bytes = foto.bytes === null ? null : Number(foto.bytes);
+        }
         incidencia.fotos = fotos;
         
         // ✅ CORREGIDO: Usar incidencia_id (con guión bajo)
@@ -616,6 +624,15 @@ static async completarIncidencia(id, datosCompletar) {
         } catch (error) {
             throw new Error(`Error al obtener estadísticas: ${error.message}`);
         }
+    }
+
+    // Bytes de una foto (solo si pertenece a la incidencia indicada)
+    static async obtenerImagenFoto(fotoId, incidenciaId) {
+        const [filas] = await pool.execute(
+            `SELECT datos_imagen FROM incidencia_fotos WHERE id = ? AND incidencia_id = ?`,
+            [fotoId, incidenciaId]
+        );
+        return filas[0]?.datos_imagen || null;
     }
 
     // ✅ NUEVO: Eliminar fotos de incidencia

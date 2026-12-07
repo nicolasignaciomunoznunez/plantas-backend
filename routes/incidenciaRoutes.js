@@ -15,7 +15,8 @@ import {
     generarReportePDF,
     obtenerIncidenciaCompleta,
     eliminarFoto,
-    eliminarMaterial
+    eliminarMaterial,
+    obtenerImagenFoto
 } from "../controllers/incidenciaController.js";
 import { verificarToken, verificarRol } from "../middlewares/verificarToken.js";
 import { filtrarPlantasPorRol, exigirAccesoPlanta, exigirAccesoRecurso } from "../middlewares/verificarPlantaRol.js";
@@ -54,6 +55,13 @@ router.post("/:id/fotos",
         });
     },
     subirFotos                      // 5. Controlador final
+);
+
+// Imagen de una foto: el detalle trae `url` en cada foto, no los bytes
+router.get("/:id/fotos/:fotoId/imagen",
+    filtrarPlantasPorRol(),
+    exigirAccesoRecurso('incidencia'),
+    obtenerImagenFoto
 );
 
 // ==================== RUTAS DE REPORTE PDF ====================

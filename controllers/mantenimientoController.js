@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import PDFDocument from 'pdfkit';
 import { logger } from "../utils/logger.js";
 import { esImagenValida } from "../utils/archivos.js";
+import { enviarImagen } from "../utils/imagenes.js";
 import { ESTADOS_MANTENIMIENTO, TIPOS_MANTENIMIENTO, validarEnum, validarMateriales } from "../utils/validacion.js";
 import { avisarSiMantenimientoCompletado } from "../services/notificaciones.js";
 
@@ -676,6 +677,19 @@ export const obtenerMantenimientoCompleto = async (req, res) => {
     }
 };
 
+// Imagen de una foto (bytes). El detalle (/completo) ya no trae los bytes:
+// trae `url` de cada foto, que apunta aquí.
+export const obtenerImagenFoto = async (req, res) => {
+    try {
+        const { id, fotoId } = req.params;
+        const datos = await Mantenimiento.obtenerImagenFoto(fotoId, id);
+        return enviarImagen(res, datos);
+    } catch (error) {
+        logger.log("Error al obtener imagen de foto:", error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
 // ✅ Iniciar mantenimiento (subir fotos "antes")
 export const iniciarMantenimiento = async (req, res) => {
     try {
@@ -832,7 +846,7 @@ export const generarReportePDF = async (req, res) => {
         logger.log('🎯 [MANTENIMIENTO PDF] Iniciando generación de PDF para mantenimiento:', id);
 
         // Obtener datos completos
-        const mantenimiento = await Mantenimiento.buscarCompletoPorId(id);
+        const mantenimiento = await Mantenimiento.buscarCompletoPorId(id, { conImagenes: true });
         
         if (!mantenimiento) {
             return res.status(404).json({ success: false, message: "Mantenimiento no encontrado" });

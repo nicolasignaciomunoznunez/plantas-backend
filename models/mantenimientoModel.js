@@ -537,7 +537,10 @@ static async obtenerMantenimientosVencidos(filtros = {}) {
 
 
 // Buscar mantenimiento completo con fotos y materiales
-static async buscarCompletoPorId(id) {
+// Detalle con fotos (sin los bytes), materiales y checklist.
+// conImagenes: true solo para el PDF, que necesita los bytes de cada foto.
+// El JSON trae en cada foto la `url` (relativa a /api) para pedir su imagen.
+static async buscarCompletoPorId(id, { conImagenes = false } = {}) {
     try {
         const [mantenimientos] = await pool.execute(
             `SELECT m.*, u.nombre as tecnicoNombre, p.nombre as plantaNombre 
@@ -555,13 +558,18 @@ static async buscarCompletoPorId(id) {
         const mantenimiento = new Mantenimiento(mantenimientos[0]);
         
         // Obtener fotos
+        const columnaImagen = conImagenes ? 'datos_imagen' : 'LENGTH(datos_imagen) AS bytes';
         const [fotos] = await pool.execute(
-            `SELECT id, tipo, ruta_archivo, descripcion, datos_imagen, created_at
-             FROM mantenimiento_fotos 
+            `SELECT id, tipo, ruta_archivo, descripcion, ${columnaImagen}, created_at
+             FROM mantenimiento_fotos
              WHERE mantenimiento_id = ?
              ORDER BY tipo, created_at`,
             [id]
         );
+        for (const foto of fotos) {
+            foto.url = `/mantenimientos/${id}/fotos/${foto.id}/imagen`;
+            if (!conImagenes) foto.bytes = foto.bytes === null ? null : Number(foto.bytes);
+        }
         mantenimiento.fotos = fotos;
         
         // Obtener materiales
@@ -743,6 +751,15 @@ static async obtenerEstadisticasReporte(mantenimientoId) {
     } catch (error) {
         throw new Error(`Error al obtener estadísticas: ${error.message}`);
     }
+}
+
+// Bytes de una foto (solo si pertenece al mantenimiento indicado)
+static async obtenerImagenFoto(fotoId, mantenimientoId) {
+    const [filas] = await pool.execute(
+        `SELECT datos_imagen FROM mantenimiento_fotos WHERE id = ? AND mantenimiento_id = ?`,
+        [fotoId, mantenimientoId]
+    );
+    return filas[0]?.datos_imagen || null;
 }
 
 // Eliminar foto de mantenimiento
