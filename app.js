@@ -43,7 +43,12 @@ app.disable('x-powered-by');
 
 // ==================== TRUST PROXY (IMPORTANTE PARA NGINX) ====================
 // Antes de los rate limit, para que req.ip sea la IP real del cliente
-app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal', '172.26.10.94']);
+// TRUST_PROXY: número de proxies delante de la app (en Render, ver
+// docs/despliegue-render.md). Sin definir: el Nginx propio del servidor anterior.
+const trustProxy = process.env.TRUST_PROXY;
+app.set('trust proxy', trustProxy && /^\d+$/.test(trustProxy)
+  ? parseInt(trustProxy, 10)
+  : ['loopback', 'linklocal', 'uniquelocal', '172.26.10.94']);
 
 // 🔧 DIAGNÓSTICO MEJORADO - AL INICIO
 logger.log('🚀 ==========================================');
@@ -198,7 +203,10 @@ app.get("/api/config", ...autenticarYAutorizar(['superadmin']), (req, res) => {
     api: {
       version: "1.0.0",
       environment: process.env.NODE_ENV,
-      cors: { allowedOrigins }
+      cors: { allowedOrigins },
+      // IP con la que la API ve al cliente: sirve para comprobar TRUST_PROXY
+      // (debe ser tu IP pública, no la de un proxy)
+      ipCliente: req.ip
     },
     services: {
       database: {

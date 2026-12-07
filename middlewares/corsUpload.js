@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { logger } from "../utils/logger.js";
 import { aplicarCabecerasCors } from "../config/cors.js";
+import { TAMANO_MAXIMO_FOTO } from "../utils/archivos.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -42,7 +43,7 @@ const fileFilter = (req, file, cb) => {
 
 export const uploadMultiple = multer({
     storage: storage,
-    limits: { fileSize: 10 * 1024 * 1024, files: 10 }, // 10MB, 10 archivos
+    limits: { fileSize: TAMANO_MAXIMO_FOTO, files: 10 }, // MAX_FOTO_MB por foto, 10 archivos
     fileFilter: fileFilter
 }).array('fotos', 10);
 

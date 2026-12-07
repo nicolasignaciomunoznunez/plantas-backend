@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import { Usuario } from "../models/usuarioModel.js";
 import { logger } from "../utils/logger.js";
+import { limpiarCookieToken } from "../utils/generarTokenYEstablecerCookie.js";
 
 // ✅ NUEVA VERSIÓN: Middleware que NO bloquea cuando no hay token
 export const verificarTokenOpcional = async (req, res, next) => {
@@ -66,7 +67,7 @@ export const verificarTokenOpcional = async (req, res, next) => {
     logger.log("❌ [MIDDLEWARE] Error verificando token:", error.message);
     
     // ✅ LIMPIAR cookie si el token es inválido
-    res.clearCookie("token");
+    limpiarCookieToken(res);
     
     req.usuarioId = null;
     req.usuario = null;
@@ -108,7 +109,7 @@ export const verificarToken = async (req, res, next) => {
 
     // JWT emitido antes del último cambio/restablecimiento de contraseña: ya no vale
     if (usuario.passwordChangedTs && decodificado.iat < usuario.passwordChangedTs) {
-      res.clearCookie("token");
+      limpiarCookieToken(res);
       return res.status(401).json({ success: false, message: "Sesión expirada, inicia sesión nuevamente" });
     }
 
@@ -127,7 +128,7 @@ export const verificarToken = async (req, res, next) => {
     next();
   } catch (error) {
     logger.log("❌ [MIDDLEWARE REQUERIDO] Error:", error.message);
-    res.clearCookie("token");
+    limpiarCookieToken(res);
     
     if (error.name === 'TokenExpiredError') {
       return res.status(401).json({ success: false, message: "Token expirado" });

@@ -1,6 +1,6 @@
 import bcryptjs from "bcryptjs";
 import crypto from "crypto";
-import { generarTokenYEstablecerCookie } from "../utils/generarTokenYEstablecerCookie.js";
+import { generarTokenYEstablecerCookie, limpiarCookieToken } from "../utils/generarTokenYEstablecerCookie.js";
 import  EmailService  from "../services/BrevoService.js";
 import { Usuario } from "../models/usuarioModel.js";
 import { logger } from "../utils/logger.js";
@@ -301,7 +301,7 @@ export const iniciarSesion = async (req, res) => {
 };
 
 export const cerrarSesion = async (req, res) => {
-  res.clearCookie("token");
+  limpiarCookieToken(res);
   res.status(200).json({ 
     success: true, 
     message: "Sesión cerrada correctamente" 
