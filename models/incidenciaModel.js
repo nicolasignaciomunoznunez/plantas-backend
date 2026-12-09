@@ -441,7 +441,10 @@ static async obtenerEstadisticasPorPlanta(filtros = {}) {
 }
 
 
-static async buscarCompletaPorId(id) {
+// Sin opciones NO trae los bytes de las fotos (datos_imagen): cada foto lleva
+// una url para pedirla aparte. Solo el PDF necesita las imágenes
+// ({ conImagenes: true }); meterlas en el JSON llegó a tumbar el servidor (512 MB).
+static async buscarCompletaPorId(id, { conImagenes = false } = {}) {
     try {
         const [incidencias] = await pool.execute(
             `SELECT i.*, u.nombre as usuarioNombre, p.nombre as plantaNombre 
@@ -460,13 +463,13 @@ static async buscarCompletaPorId(id) {
         
         // ✅ CORREGIDO: Usar incidencia_id (con guión bajo)
         const [fotos] = await pool.execute(
-            `SELECT id, tipo, ruta_archivo, descripcion, datos_imagen, created_at
+            `SELECT id, tipo, ruta_archivo, descripcion, created_at${conImagenes ? ', datos_imagen' : ''}
              FROM incidencia_fotos 
-             WHERE incidencia_id = ?  -- ✅ CAMBIADO: incidenciaId → incidencia_id
+             WHERE incidencia_id = ?
              ORDER BY tipo, created_at`,
             [id]
         );
-        incidencia.fotos = fotos;
+        incidencia.fotos = fotos.map((foto) => ({ ...foto, url: `/api/incidencias/${id}/fotos/${foto.id}` }));
         
         // ✅ CORREGIDO: Usar incidencia_id (con guión bajo)
         const [materiales] = await pool.execute(
@@ -482,6 +485,22 @@ static async buscarCompletaPorId(id) {
         throw new Error(`Error al buscar incidencia completa: ${error.message}`);
     }
 }
+
+    // Bytes de una foto (para GET /incidencias/:id/fotos/:fotoId) y el autor de la incidencia
+    static async obtenerFoto(incidenciaId, fotoId) {
+        try {
+            const [filas] = await pool.execute(
+                `SELECT f.datos_imagen, i.userId
+                 FROM incidencia_fotos f
+                 INNER JOIN incidencias i ON i.id = f.incidencia_id
+                 WHERE f.id = ? AND f.incidencia_id = ?`,
+                [fotoId, incidenciaId]
+            );
+            return filas[0] || null;
+        } catch (error) {
+            throw new Error(`Error al obtener foto: ${error.message}`);
+        }
+    }
 
     // ✅ NUEVO: Subir fotos a incidencia
  static async subirFotos(incidenciaId, fotosData) {

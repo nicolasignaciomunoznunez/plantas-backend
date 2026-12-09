@@ -3,8 +3,9 @@ import express from "express";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import compression from "compression";
-import rateLimit from "express-rate-limit";
-import { testConnection } from "./db/connectDB.js";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import jwt from "jsonwebtoken";
+import { pingBD } from "./db/connectDB.js";
 import EmailService from "./services/BrevoService.js";
 
 // Importar rutas
@@ -119,12 +120,39 @@ const contactLimiter = rateLimit({
   skipSuccessfulRequests: false
 });
 
+// Límite global: por usuario si trae un token válido, por IP si no. Antes era
+// solo por IP (100 / 15 min): una oficina o una red móvil comparten IP y unos
+// pocos usuarios agotaban el cupo de todos.
+const usuarioDelToken = (req) => {
+  const auth = req.headers.authorization;
+  const token = auth?.startsWith('Bearer ') ? auth.slice(7) : req.cookies?.token;
+  if (!token) return null;
+  try {
+    return jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] }).usuarioId ?? null;
+  } catch {
+    return null;
+  }
+};
+
+const limiteEntorno = (variable, valorProduccion) => {
+  const valor = Number(process.env[variable]);
+  if (valor > 0) return valor;
+  return esProduccion ? valorProduccion : valorProduccion * 10;
+};
+const LIMITE_POR_USUARIO = limiteEntorno('RATE_LIMIT_USUARIO', 1000);
+const LIMITE_POR_IP = limiteEntorno('RATE_LIMIT_IP', 300);
+
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutos
-  max: process.env.NODE_ENV === 'production' ? 100 : 1000, // Límites diferentes
+  keyGenerator: (req) => {
+    const usuarioId = usuarioDelToken(req);
+    req.limiteUsuarioId = usuarioId;
+    return usuarioId ? `usuario:${usuarioId}` : `ip:${ipKeyGenerator(req.ip)}`;
+  },
+  max: (req) => (req.limiteUsuarioId ? LIMITE_POR_USUARIO : LIMITE_POR_IP),
   message: { 
     success: false, 
-    message: 'Demasiadas solicitudes desde esta IP, por favor intente después de 15 minutos' 
+    message: 'Demasiadas solicitudes, por favor intente después de 15 minutos' 
   },
   standardHeaders: true,
   legacyHeaders: false
@@ -183,7 +211,7 @@ app.use("/api/contact", contactLimiter, contactRoutes);
 // Health check público: solo estado, sin detalles de infraestructura
 app.get("/api/health", async (req, res) => {
   try {
-    const dbStatus = await testConnection();
+    const dbStatus = await pingBD();
     res.status(dbStatus ? 200 : 503).json({
       success: !!dbStatus,
       status: dbStatus ? "healthy" : "degraded",

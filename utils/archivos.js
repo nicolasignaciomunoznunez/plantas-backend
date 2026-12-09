@@ -23,6 +23,31 @@ export const esImagenValida = (buffer) => {
     return false;
 };
 
+// Content-Type según la firma; null si no es un formato aceptado
+export const tipoMimeImagen = (buffer) => {
+    if (!esImagenValida(buffer)) return null;
+    if (buffer[0] === 0xff) return "image/jpeg";
+    if (buffer[0] === 0x89) return "image/png";
+    if (buffer[0] === 0x47) return "image/gif";
+    return "image/webp";
+};
+
+// Responde una foto guardada en la BD. Una foto nunca cambia (borrar y subir
+// crea otro id), así que el navegador/app puede guardarla en caché una semana.
+export const enviarImagen = (res, buffer) => {
+    const tipo = tipoMimeImagen(buffer);
+    if (!tipo) {
+        return res.status(404).json({ success: false, message: "Foto no disponible" });
+    }
+    res.set({
+        "Content-Type": tipo,
+        "Content-Length": buffer.length,
+        "Cache-Control": "private, max-age=604800, immutable",
+        "X-Content-Type-Options": "nosniff"
+    });
+    return res.end(buffer);
+};
+
 // Borra los archivos temporales de multer de una petición (si existen).
 export const borrarArchivosTemporales = (req) => {
     const archivos = Array.isArray(req.files)

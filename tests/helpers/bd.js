@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import mysql from "mysql2/promise";
-import bcryptjs from "bcryptjs";
+import bcrypt from "bcrypt";
 import { pool } from "../../db/connectDB.js";
 import { generarToken } from "../../utils/generarTokenYEstablecerCookie.js";
 
@@ -42,7 +42,7 @@ export const prepararBD = async () => {
   } finally {
     await conexion.end();
   }
-  hashPassword ??= await bcryptjs.hash(PASSWORD, 4);
+  hashPassword ??= await bcrypt.hash(PASSWORD, 4);
 };
 
 export const cerrarBD = () => pool.end();

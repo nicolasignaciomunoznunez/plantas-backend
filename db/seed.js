@@ -1,4 +1,4 @@
-import bcryptjs from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import { pool } from './connectDB.js';
 
 const SUPERADMIN = {
@@ -12,7 +12,7 @@ async function seed() {
   try {
     console.log('🌱 Ejecutando seed...');
 
-    const hash = await bcryptjs.hash(SUPERADMIN.password, 10);
+    const hash = await bcrypt.hash(SUPERADMIN.password, 10);
 
     const [resultado] = await pool.execute(
       `INSERT INTO users (nombre, email, password_hash, rol, isVerified)
