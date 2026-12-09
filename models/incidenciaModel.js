@@ -18,6 +18,8 @@ export class Incidencia {
         this.usuarioNombre = incidencia.usuarioNombre;
         this.resumenTrabajo = incidencia.resumenTrabajo;
         this.tecnicoCompletoId = incidencia.tecnico_completo_id ?? incidencia.tecnicoCompletoId ?? null;
+        this.tecnicoAsignadoId = incidencia.tecnicoAsignadoId ?? null;
+        this.tecnicoAsignadoNombre = incidencia.tecnicoAsignadoNombre ?? null;
         this.fotos = incidencia.fotos || [];
         this.materiales = incidencia.materiales || [];
     }
@@ -47,9 +49,10 @@ export class Incidencia {
     static async buscarPorId(id) {
         try {
             const [incidencias] = await pool.execute(
-                `SELECT i.*, u.nombre as usuarioNombre, p.nombre as plantaNombre 
+                `SELECT i.*, ta.nombre as tecnicoAsignadoNombre, u.nombre as usuarioNombre, p.nombre as plantaNombre 
                  FROM incidencias i 
-                 LEFT JOIN users u ON i.userId = u.id 
+                 LEFT JOIN users u ON i.userId = u.id
+                 LEFT JOIN users ta ON i.tecnicoAsignadoId = ta.id 
                  LEFT JOIN plants p ON i.plantId = p.id 
                  WHERE i.id = ?`,
                 [id]
@@ -78,9 +81,10 @@ static async obtenerTodas(limite = 10, pagina = 1, filtros = {}) {
         const offset = (paginaNum - 1) * limiteNum;
         
         let query = `
-            SELECT i.*, u.nombre as usuarioNombre, p.nombre as plantaNombre 
+            SELECT i.*, ta.nombre as tecnicoAsignadoNombre, u.nombre as usuarioNombre, p.nombre as plantaNombre 
             FROM incidencias i 
-            LEFT JOIN users u ON i.userId = u.id 
+            LEFT JOIN users u ON i.userId = u.id
+            LEFT JOIN users ta ON i.tecnicoAsignadoId = ta.id 
             LEFT JOIN plants p ON i.plantId = p.id 
         `;
         
@@ -108,6 +112,12 @@ static async obtenerTodas(limite = 10, pagina = 1, filtros = {}) {
             condiciones.push('i.estado = ?');
             parametros.push(filtros.estado);
         }
+
+        // "Asignadas a mí" (técnico)
+        if (filtros.tecnicoAsignadoId) {
+            condiciones.push('i.tecnicoAsignadoId = ?');
+            parametros.push(filtros.tecnicoAsignadoId);
+        }
         
         if (condiciones.length > 0) {
             query += ` WHERE ${condiciones.join(' AND ')}`;
@@ -130,9 +140,10 @@ static async obtenerTodas(limite = 10, pagina = 1, filtros = {}) {
     static async obtenerPorPlanta(plantId, filtros = {}) {
         try {
             let query = `
-                SELECT i.*, u.nombre as usuarioNombre, p.nombre as plantaNombre 
+                SELECT i.*, ta.nombre as tecnicoAsignadoNombre, u.nombre as usuarioNombre, p.nombre as plantaNombre 
                 FROM incidencias i 
-                LEFT JOIN users u ON i.userId = u.id 
+                LEFT JOIN users u ON i.userId = u.id
+                LEFT JOIN users ta ON i.tecnicoAsignadoId = ta.id 
                 LEFT JOIN plants p ON i.plantId = p.id 
                 WHERE i.plantId = ? 
             `;
@@ -165,9 +176,10 @@ static async obtenerTodas(limite = 10, pagina = 1, filtros = {}) {
     static async obtenerPorEstado(estado, filtros = {}) {
         try {
             let query = `
-                SELECT i.*, u.nombre as usuarioNombre, p.nombre as plantaNombre 
+                SELECT i.*, ta.nombre as tecnicoAsignadoNombre, u.nombre as usuarioNombre, p.nombre as plantaNombre 
                 FROM incidencias i 
-                LEFT JOIN users u ON i.userId = u.id 
+                LEFT JOIN users u ON i.userId = u.id
+                LEFT JOIN users ta ON i.tecnicoAsignadoId = ta.id 
                 LEFT JOIN plants p ON i.plantId = p.id 
                 WHERE i.estado = ? 
             `;
@@ -265,9 +277,10 @@ static async obtenerTodas(limite = 10, pagina = 1, filtros = {}) {
 static async obtenerPorPlantaYRangoFechas(plantId, fechaInicio, fechaFin) {
     try {
         const query = `
-            SELECT i.*, u.nombre as usuarioNombre, p.nombre as plantaNombre 
+            SELECT i.*, ta.nombre as tecnicoAsignadoNombre, u.nombre as usuarioNombre, p.nombre as plantaNombre 
             FROM incidencias i 
-            LEFT JOIN users u ON i.userId = u.id 
+            LEFT JOIN users u ON i.userId = u.id
+            LEFT JOIN users ta ON i.tecnicoAsignadoId = ta.id 
             LEFT JOIN plants p ON i.plantId = p.id 
             WHERE i.plantId = ? 
             AND i.fechaReporte BETWEEN ? AND ?
@@ -318,9 +331,10 @@ static async obtenerRecientes(limite = 10, filtros = {}) {
         }
         
         const query = `
-            SELECT i.*, u.nombre as usuarioNombre, p.nombre as plantaNombre 
+            SELECT i.*, ta.nombre as tecnicoAsignadoNombre, u.nombre as usuarioNombre, p.nombre as plantaNombre 
             FROM incidencias i 
-            LEFT JOIN users u ON i.userId = u.id 
+            LEFT JOIN users u ON i.userId = u.id
+            LEFT JOIN users ta ON i.tecnicoAsignadoId = ta.id 
             LEFT JOIN plants p ON i.plantId = p.id 
             ${whereClause}
             ORDER BY i.fechaReporte DESC 
@@ -370,9 +384,10 @@ static async obtenerResumenDashboard(filtros = {}) {
         `, parametros);
 
         const [recientes] = await pool.execute(`
-            SELECT i.*, p.nombre as plantaNombre
+            SELECT i.*, ta.nombre as tecnicoAsignadoNombre, p.nombre as plantaNombre
             FROM incidencias i
             LEFT JOIN plants p ON i.plantId = p.id
+            LEFT JOIN users ta ON i.tecnicoAsignadoId = ta.id
             ${whereClause}
             ORDER BY i.fechaReporte DESC
             LIMIT 5
@@ -447,9 +462,10 @@ static async obtenerEstadisticasPorPlanta(filtros = {}) {
 static async buscarCompletaPorId(id, { conImagenes = false } = {}) {
     try {
         const [incidencias] = await pool.execute(
-            `SELECT i.*, u.nombre as usuarioNombre, p.nombre as plantaNombre 
+            `SELECT i.*, ta.nombre as tecnicoAsignadoNombre, u.nombre as usuarioNombre, p.nombre as plantaNombre 
              FROM incidencias i 
-             LEFT JOIN users u ON i.userId = u.id 
+             LEFT JOIN users u ON i.userId = u.id
+             LEFT JOIN users ta ON i.tecnicoAsignadoId = ta.id 
              LEFT JOIN plants p ON i.plantId = p.id 
              WHERE i.id = ?`,
             [id]
@@ -612,6 +628,7 @@ static async completarIncidencia(id, datosCompletar) {
                 FROM incidencias i
                 LEFT JOIN plants p ON i.plantId = p.id
                 LEFT JOIN users u ON i.userId = u.id
+                LEFT JOIN users ta ON i.tecnicoAsignadoId = ta.id
                 LEFT JOIN users ut ON i.tecnico_completo_id = ut.id
                 WHERE i.id = ?
             `, [incidenciaId, incidenciaId, incidenciaId, incidenciaId, incidenciaId]);

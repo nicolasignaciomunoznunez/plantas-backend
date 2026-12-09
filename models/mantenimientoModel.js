@@ -19,21 +19,24 @@ export class Mantenimiento {
         this.materiales = mantenimiento.materiales || [];
         this.tecnicoNombre = mantenimiento.tecnicoNombre;
         this.plantaNombre = mantenimiento.plantaNombre;
+        this.tecnicoAsignadoId = mantenimiento.tecnicoAsignadoId ?? null;
+        this.tecnicoAsignadoNombre = mantenimiento.tecnicoAsignadoNombre ?? null;
     }
 
     // Crear nuevo mantenimiento
     static async crear(datosMantenimiento) {
         try {
             const [resultado] = await pool.execute(
-                `INSERT INTO mantenimientos (plantId, userId, tipo, descripcion, fechaProgramada, estado) 
-                 VALUES (?, ?, ?, ?, ?, ?)`,
+                `INSERT INTO mantenimientos (plantId, userId, tipo, descripcion, fechaProgramada, estado, tecnicoAsignadoId) 
+                 VALUES (?, ?, ?, ?, ?, ?, ?)`,
                 [
                     datosMantenimiento.plantId,
                     datosMantenimiento.userId,
                     datosMantenimiento.tipo || 'preventivo',
                     datosMantenimiento.descripcion,
                     datosMantenimiento.fechaProgramada,
-                    datosMantenimiento.estado || 'pendiente'
+                    datosMantenimiento.estado || 'pendiente',
+                    datosMantenimiento.tecnicoAsignadoId ?? null
                 ]
             );
 
@@ -47,9 +50,10 @@ export class Mantenimiento {
     static async buscarPorId(id) {
         try {
             const [mantenimientos] = await pool.execute(
-                `SELECT m.*, u.nombre as tecnicoNombre, p.nombre as plantaNombre 
+                `SELECT m.*, ta.nombre as tecnicoAsignadoNombre, u.nombre as tecnicoNombre, p.nombre as plantaNombre 
                  FROM mantenimientos m 
-                 LEFT JOIN users u ON m.userId = u.id 
+                 LEFT JOIN users u ON m.userId = u.id
+                 LEFT JOIN users ta ON m.tecnicoAsignadoId = ta.id 
                  LEFT JOIN plants p ON m.plantId = p.id 
                  WHERE m.id = ?`,
                 [id]
@@ -148,9 +152,10 @@ static async obtenerPorPlanta(plantId, filtros = {}) {
         }
         
         const query = `
-            SELECT m.*, u.nombre as tecnicoNombre, p.nombre as plantaNombre 
+            SELECT m.*, ta.nombre as tecnicoAsignadoNombre, u.nombre as tecnicoNombre, p.nombre as plantaNombre 
             FROM mantenimientos m 
-            LEFT JOIN users u ON m.userId = u.id 
+            LEFT JOIN users u ON m.userId = u.id
+            LEFT JOIN users ta ON m.tecnicoAsignadoId = ta.id 
             LEFT JOIN plants p ON m.plantId = p.id 
             ${whereClause}
             ORDER BY m.fechaProgramada DESC
@@ -180,9 +185,10 @@ static async obtenerPorTecnico(userId, filtros = {}) {
         }
         
         const query = `
-            SELECT m.*, u.nombre as tecnicoNombre, p.nombre as plantaNombre 
+            SELECT m.*, ta.nombre as tecnicoAsignadoNombre, u.nombre as tecnicoNombre, p.nombre as plantaNombre 
             FROM mantenimientos m 
-            LEFT JOIN users u ON m.userId = u.id 
+            LEFT JOIN users u ON m.userId = u.id
+            LEFT JOIN users ta ON m.tecnicoAsignadoId = ta.id 
             LEFT JOIN plants p ON m.plantId = p.id 
             ${whereClause}
             ORDER BY m.fechaProgramada DESC
@@ -217,13 +223,31 @@ static async obtenerTodos({ limite = 50, offset = 0, filtros = {} } = {}) {
             parametros.push(...filtros.plantaIds);
         }
 
+        // "Asignados a mí" (técnico)
+        if (filtros.tecnicoAsignadoId) {
+            whereClause += ` AND m.tecnicoAsignadoId = ?`;
+            parametros.push(filtros.tecnicoAsignadoId);
+        }
+
+        // ?estado y ?tipo (antes se recibían pero no se aplicaban)
+        if (filtros.estado) {
+            whereClause += ` AND m.estado = ?`;
+            parametros.push(String(filtros.estado));
+        }
+        if (filtros.tipo) {
+            whereClause += ` AND m.tipo = ?`;
+            parametros.push(String(filtros.tipo));
+        }
+
         const query = `
             SELECT 
                 m.*, 
+                ta.nombre as tecnicoAsignadoNombre,
                 COALESCE(u.nombre, CONCAT('Usuario ', m.userId)) as tecnicoNombre,
                 COALESCE(p.nombre, CONCAT('Planta ', m.plantId)) as plantaNombre
             FROM mantenimientos m 
-            LEFT JOIN users u ON m.userId = u.id 
+            LEFT JOIN users u ON m.userId = u.id
+            LEFT JOIN users ta ON m.tecnicoAsignadoId = ta.id 
             LEFT JOIN plants p ON m.plantId = p.id 
             ${whereClause}
             ORDER BY m.fechaProgramada DESC 
@@ -320,9 +344,10 @@ static async obtenerTodos({ limite = 50, offset = 0, filtros = {} } = {}) {
  static async obtenerPorPlantaYRangoFechas(plantId, fechaInicio, fechaFin) {
     try {
         const query = `
-            SELECT m.*, u.nombre as tecnicoNombre, p.nombre as plantaNombre 
+            SELECT m.*, ta.nombre as tecnicoAsignadoNombre, u.nombre as tecnicoNombre, p.nombre as plantaNombre 
             FROM mantenimientos m 
-            LEFT JOIN users u ON m.userId = u.id 
+            LEFT JOIN users u ON m.userId = u.id
+            LEFT JOIN users ta ON m.tecnicoAsignadoId = ta.id 
             LEFT JOIN plants p ON m.plantId = p.id 
             WHERE m.plantId = ? 
             AND m.fechaProgramada BETWEEN ? AND ?
@@ -367,9 +392,10 @@ static async obtenerPendientesProximos(limite = 10, filtros = {}) {
         }
         
         const query = `
-            SELECT m.*, u.nombre as tecnicoNombre, p.nombre as plantaNombre 
+            SELECT m.*, ta.nombre as tecnicoAsignadoNombre, u.nombre as tecnicoNombre, p.nombre as plantaNombre 
             FROM mantenimientos m 
-            LEFT JOIN users u ON m.userId = u.id 
+            LEFT JOIN users u ON m.userId = u.id
+            LEFT JOIN users ta ON m.tecnicoAsignadoId = ta.id 
             LEFT JOIN plants p ON m.plantId = p.id 
             ${whereClause}
             ORDER BY m.fechaProgramada ASC 
@@ -421,9 +447,10 @@ static async obtenerResumenDashboard(filtros = {}) {
         `, parametros);
 
         const [proximos] = await pool.execute(`
-            SELECT m.*, p.nombre as plantaNombre
+            SELECT m.*, ta.nombre as tecnicoAsignadoNombre, p.nombre as plantaNombre
             FROM mantenimientos m
             LEFT JOIN plants p ON m.plantId = p.id
+            LEFT JOIN users ta ON m.tecnicoAsignadoId = ta.id
             ${whereClause ? whereClause + ' AND ' : ' WHERE '} 
             m.estado IN ('pendiente', 'en_progreso')
             AND m.fechaProgramada >= CURDATE()
@@ -512,10 +539,11 @@ static async obtenerMantenimientosVencidos(filtros = {}) {
         }
         
         const query = `
-            SELECT m.*, p.nombre as plantaNombre, u.nombre as tecnicoNombre
+            SELECT m.*, ta.nombre as tecnicoAsignadoNombre, p.nombre as plantaNombre, u.nombre as tecnicoNombre
             FROM mantenimientos m
             LEFT JOIN plants p ON m.plantId = p.id
             LEFT JOIN users u ON m.userId = u.id
+            LEFT JOIN users ta ON m.tecnicoAsignadoId = ta.id
             ${whereClause}
             ORDER BY m.fechaProgramada ASC
         `;
@@ -543,9 +571,10 @@ static async obtenerMantenimientosVencidos(filtros = {}) {
 static async buscarCompletoPorId(id, { conImagenes = false } = {}) {
     try {
         const [mantenimientos] = await pool.execute(
-            `SELECT m.*, u.nombre as tecnicoNombre, p.nombre as plantaNombre 
+            `SELECT m.*, ta.nombre as tecnicoAsignadoNombre, u.nombre as tecnicoNombre, p.nombre as plantaNombre 
              FROM mantenimientos m 
-             LEFT JOIN users u ON m.userId = u.id 
+             LEFT JOIN users u ON m.userId = u.id
+             LEFT JOIN users ta ON m.tecnicoAsignadoId = ta.id 
              LEFT JOIN plants p ON m.plantId = p.id 
              WHERE m.id = ?`,
             [id]
@@ -740,6 +769,7 @@ static async obtenerEstadisticasReporte(mantenimientoId) {
             FROM mantenimientos m
             LEFT JOIN plants p ON m.plantId = p.id
             LEFT JOIN users u ON m.userId = u.id
+            LEFT JOIN users ta ON m.tecnicoAsignadoId = ta.id
             WHERE m.id = ?
         `, [mantenimientoId, mantenimientoId, mantenimientoId, mantenimientoId, mantenimientoId, mantenimientoId, mantenimientoId]);
 

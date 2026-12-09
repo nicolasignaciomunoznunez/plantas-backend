@@ -184,3 +184,25 @@ export const avisarCotizacionEnviada = (cotizacion) => {
     if (!cotizacion?.clienteId) return;
     enSegundoPlano(() => cotizacionEnviada(cotizacion));
 };
+
+// Técnico asignado a una incidencia o mantenimiento: push solo a ese técnico.
+// No se avisa si la asignación no cambió, si se quitó, ni si se asignó a sí mismo.
+const tecnicoAsignado = async (tipo, registro) => {
+    const tecnico = await Usuario.buscarPorId(registro.tecnicoAsignadoId);
+    if (!tecnico?.isVerified) return;
+    const planta = registro.plantaNombre ? ` (${registro.plantaNombre})` : "";
+    const push = tipo === "incidencia"
+        ? { titulo: "Te asignaron una incidencia", cuerpo: `${registro.titulo}${planta}` }
+        : { titulo: "Te asignaron un mantenimiento", cuerpo: `Mantenimiento ${registro.tipo || ""}${planta}`.replace(/\s+/g, " ") };
+    await enviarPush(
+        [tecnico],
+        { ...push, datos: { tipo, id: registro.id } },
+        `${tipo} ${registro.id} asignado a ${tecnico.id}`
+    );
+};
+
+export const avisarTecnicoAsignado = (tipo, antes, despues, actorId) => {
+    const nuevo = Number(despues?.tecnicoAsignadoId) || null;
+    if (!nuevo || nuevo === Number(antes?.tecnicoAsignadoId) || nuevo === Number(actorId)) return;
+    enSegundoPlano(() => tecnicoAsignado(tipo, despues));
+};

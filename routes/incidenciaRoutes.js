@@ -21,6 +21,7 @@ import {
 import { verificarToken, verificarRol } from "../middlewares/verificarToken.js";
 import { filtrarPlantasPorRol, exigirAccesoPlanta, exigirAccesoRecurso } from "../middlewares/verificarPlantaRol.js";
 import { idempotencia } from "../middlewares/idempotencia.js";
+import { asignarTecnico } from "../controllers/asignacionController.js";
 import { 
     uploadCorsMiddleware, 
     uploadMultiple, 
@@ -149,6 +150,14 @@ router.delete("/:id",
     filtrarPlantasPorRol(),
     exigirAccesoRecurso('incidencia'),
     eliminarIncidencia
+);
+
+// Técnico asignado ({ tecnicoId } o null): solo admin
+router.patch("/:id/tecnico",
+    verificarRol(['admin']),
+    filtrarPlantasPorRol(),
+    exigirAccesoRecurso('incidencia'),
+    asignarTecnico('incidencia')
 );
 
 // ==================== RUTAS SIN PARÁMETROS ====================

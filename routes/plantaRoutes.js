@@ -20,6 +20,7 @@ import {
     exigirAccesoPlanta,
     prevenirCreacionPlantas 
 } from "../middlewares/verificarPlantaRol.js";
+import { obtenerTecnicosPlanta } from "../controllers/asignacionController.js";
 
 const router = express.Router();
 
@@ -50,6 +51,9 @@ router.get('/usuario/:usuarioId', verificarRol(['superadmin', 'admin']), filtrar
 router.get('/:id/completa', filtrarPlantasPorRol(), obtenerPlantaCompleta);
 
 // Asignar múltiples técnicos a una planta
+// Técnicos que se pueden asignar a incidencias y mantenimientos de la planta
+router.get('/:id/tecnicos', verificarRol(['superadmin', 'admin']), filtrarPlantasPorRol(), exigirAccesoPlanta('params.id'), obtenerTecnicosPlanta);
+
 router.post('/:id/asignar-tecnicos', verificarRol(['superadmin', 'admin']), filtrarPlantasPorRol(), exigirAccesoPlanta('params.id'), asignarMultiplesTecnicos);
 
 // Asignar múltiples clientes a una planta  

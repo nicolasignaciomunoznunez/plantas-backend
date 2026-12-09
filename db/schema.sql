@@ -66,10 +66,13 @@ CREATE TABLE IF NOT EXISTS incidencias (
   fechaResolucion     DATETIME NULL,
   resumenTrabajo      TEXT NULL,
   tecnico_completo_id INT NULL,
+  tecnicoAsignadoId   INT NULL,  -- técnico que debe hacer el trabajo (lo asigna un admin)
   INDEX idx_incidencias_planta_estado_fecha (plantId, estado, fechaReporte),
+  INDEX idx_incidencias_tecnico_asignado (tecnicoAsignadoId),
   FOREIGN KEY (plantId) REFERENCES plants(id) ON DELETE CASCADE,
   FOREIGN KEY (userId)  REFERENCES users(id)  ON DELETE RESTRICT,
-  FOREIGN KEY (tecnico_completo_id) REFERENCES users(id) ON DELETE SET NULL
+  FOREIGN KEY (tecnico_completo_id) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_incidencias_tecnico_asignado FOREIGN KEY (tecnicoAsignadoId) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ==========================================
@@ -112,9 +115,12 @@ CREATE TABLE IF NOT EXISTS mantenimientos (
   fechaProgramada DATETIME NOT NULL,
   fechaRealizada  DATETIME NULL,
   estado          ENUM('pendiente','en_progreso','completado') NOT NULL DEFAULT 'pendiente',
+  tecnicoAsignadoId INT NULL,  -- técnico que debe hacer el trabajo (lo asigna un admin)
   INDEX idx_mantenimientos_estado_fecha (estado, fechaProgramada),
+  INDEX idx_mantenimientos_tecnico_asignado (tecnicoAsignadoId),
   FOREIGN KEY (plantId) REFERENCES plants(id) ON DELETE CASCADE,
-  FOREIGN KEY (userId)  REFERENCES users(id)  ON DELETE RESTRICT
+  FOREIGN KEY (userId)  REFERENCES users(id)  ON DELETE RESTRICT,
+  CONSTRAINT fk_mantenimientos_tecnico_asignado FOREIGN KEY (tecnicoAsignadoId) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ==========================================
