@@ -229,6 +229,16 @@ static async obtenerTodos({ limite = 50, offset = 0, filtros = {} } = {}) {
             parametros.push(filtros.tecnicoAsignadoId);
         }
 
+        // ?estado y ?tipo (antes se recibían pero no se aplicaban)
+        if (filtros.estado) {
+            whereClause += ` AND m.estado = ?`;
+            parametros.push(String(filtros.estado));
+        }
+        if (filtros.tipo) {
+            whereClause += ` AND m.tipo = ?`;
+            parametros.push(String(filtros.tipo));
+        }
+
         const query = `
             SELECT 
                 m.*, 

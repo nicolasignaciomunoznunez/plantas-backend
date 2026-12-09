@@ -156,6 +156,17 @@ describe("Asignar técnico a un mantenimiento", () => {
     assert.equal(r2.body.total, 1);
   });
 
+  it("?estado filtra la lista de mantenimientos (y se combina con ?asignadas)", async () => {
+    const enCurso = await crearMantenimiento(A, adminA.id);
+    await consultar("UPDATE mantenimientos SET estado = 'en_progreso', tecnicoAsignadoId = ? WHERE id = ?", [tecnicoA.id, enCurso]);
+    const r = await como(adminA).get("/api/mantenimientos?estado=en_progreso&limite=50");
+    assert.deepEqual(lista(r.body).map((m) => m.id), [enCurso]);
+    assert.equal(r.body.total, 1);
+    const mios = lista((await como(tecnicoA).get("/api/mantenimientos?asignadas=mias&estado=pendiente")).body).map((m) => m.id);
+    assert.deepEqual(mios, [id]);
+    await consultar("UPDATE mantenimientos SET tecnicoAsignadoId = NULL WHERE id = ?", [enCurso]);
+  });
+
   it("el detalle trae el nombre del técnico asignado", async () => {
     const r = await como(clienteA).get(`/api/mantenimientos/${id}`);
     assert.equal(r.status, 200);
