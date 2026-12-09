@@ -24,6 +24,7 @@ import {
 import { verificarToken, verificarRol } from "../middlewares/verificarToken.js";
 import { filtrarPlantasPorRol, exigirAccesoPlanta, exigirAccesoRecurso } from "../middlewares/verificarPlantaRol.js";
 import { idempotencia } from "../middlewares/idempotencia.js";
+import { asignarTecnico } from "../controllers/asignacionController.js";
 import { uploadMantenimientos, conErroresDeSubida } from "../middlewares/upload.js";
 
 const router = express.Router();
@@ -143,6 +144,14 @@ router.patch("/:id/estado",
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
     exigirAccesoRecurso('mantenimiento'),
     cambiarEstadoMantenimiento
+);
+
+// Técnico asignado ({ tecnicoId } o null): solo admin
+router.patch("/:id/tecnico",
+    verificarRol(['admin']),
+    filtrarPlantasPorRol(),
+    exigirAccesoRecurso('mantenimiento'),
+    asignarTecnico('mantenimiento')
 );
 
 // ==================== RUTAS PARA CHECKLIST ====================
