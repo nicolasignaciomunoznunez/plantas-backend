@@ -66,10 +66,13 @@ CREATE TABLE IF NOT EXISTS incidencias (
   fechaResolucion     DATETIME NULL,
   resumenTrabajo      TEXT NULL,
   tecnico_completo_id INT NULL,
+  tecnicoAsignadoId   INT NULL,  -- técnico que debe hacer el trabajo (lo asigna un admin)
   INDEX idx_incidencias_planta_estado_fecha (plantId, estado, fechaReporte),
+  INDEX idx_incidencias_tecnico_asignado (tecnicoAsignadoId),
   FOREIGN KEY (plantId) REFERENCES plants(id) ON DELETE CASCADE,
   FOREIGN KEY (userId)  REFERENCES users(id)  ON DELETE RESTRICT,
-  FOREIGN KEY (tecnico_completo_id) REFERENCES users(id) ON DELETE SET NULL
+  FOREIGN KEY (tecnico_completo_id) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_incidencias_tecnico_asignado FOREIGN KEY (tecnicoAsignadoId) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ==========================================
@@ -112,9 +115,12 @@ CREATE TABLE IF NOT EXISTS mantenimientos (
   fechaProgramada DATETIME NOT NULL,
   fechaRealizada  DATETIME NULL,
   estado          ENUM('pendiente','en_progreso','completado') NOT NULL DEFAULT 'pendiente',
+  tecnicoAsignadoId INT NULL,  -- técnico que debe hacer el trabajo (lo asigna un admin)
   INDEX idx_mantenimientos_estado_fecha (estado, fechaProgramada),
+  INDEX idx_mantenimientos_tecnico_asignado (tecnicoAsignadoId),
   FOREIGN KEY (plantId) REFERENCES plants(id) ON DELETE CASCADE,
-  FOREIGN KEY (userId)  REFERENCES users(id)  ON DELETE RESTRICT
+  FOREIGN KEY (userId)  REFERENCES users(id)  ON DELETE RESTRICT,
+  CONSTRAINT fk_mantenimientos_tecnico_asignado FOREIGN KEY (tecnicoAsignadoId) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ==========================================
@@ -282,6 +288,43 @@ CREATE TABLE IF NOT EXISTS solicitudes_cotizacion (
   FOREIGN KEY (clienteId)    REFERENCES users(id)        ON DELETE CASCADE,
   FOREIGN KEY (cotizacionId) REFERENCES cotizaciones(id) ON DELETE SET NULL,
   FOREIGN KEY (atendidaPor)  REFERENCES users(id)        ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ==========================================
+-- DISPOSITIVOS PUSH (2026-12-07)
+-- Token de Expo Push de cada teléfono con la app móvil. Un token pertenece a
+-- un solo usuario: si otro inicia sesión en ese teléfono, el token pasa a él.
+-- ==========================================
+CREATE TABLE IF NOT EXISTS dispositivos_push (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  usuario_id INT NOT NULL,
+  token      VARCHAR(255) NOT NULL,
+  plataforma ENUM('ios','android') NULL,
+  createdAt  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updatedAt  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_dispositivos_push_token (token),
+  INDEX idx_dispositivos_push_usuario (usuario_id),
+  FOREIGN KEY (usuario_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ==========================================
+-- PETICIONES IDEMPOTENTES (2026-12-07)
+-- La app móvil reintenta los POST que quedaron en cola sin conexión con la
+-- misma cabecera Idempotency-Key: si el servidor ya los procesó, responde lo
+-- mismo que la primera vez en vez de crear un duplicado. Se guardan 24 horas.
+-- ==========================================
+CREATE TABLE IF NOT EXISTS peticiones_idempotentes (
+  id           INT AUTO_INCREMENT PRIMARY KEY,
+  usuario_id   INT NOT NULL,
+  clave        VARCHAR(255) NOT NULL,
+  ruta         VARCHAR(500) NOT NULL,             -- método + URL de la petición original
+  estado       ENUM('en_proceso','completada') NOT NULL DEFAULT 'en_proceso',
+  codigo       SMALLINT NULL,                     -- código HTTP de la respuesta guardada
+  respuesta    MEDIUMTEXT NULL,                   -- cuerpo JSON de la respuesta guardada
+  createdAt    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_idempotencia_usuario_clave (usuario_id, clave),
+  INDEX idx_idempotencia_fecha (createdAt),
+  FOREIGN KEY (usuario_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ==========================================

@@ -19,6 +19,7 @@ import {
 import { crearSolicitud, obtenerSolicitudes, descartarSolicitud } from "../controllers/solicitudCotizacionController.js";
 import { verificarToken, verificarRol } from "../middlewares/verificarToken.js";
 import { filtrarPlantasPorRol } from "../middlewares/verificarPlantaRol.js";
+import { idempotencia } from "../middlewares/idempotencia.js";
 
 const router = express.Router();
 const esProduccion = process.env.NODE_ENV === 'production';
@@ -47,7 +48,7 @@ const admin = [verificarRol(['admin']), filtrarPlantasPorRol()];
 const adminOCliente = [verificarRol(['admin', 'cliente']), filtrarPlantasPorRol()];
 
 // Solicitudes del cliente (antes de /:id para que "solicitudes" no se tome como id)
-router.post("/solicitudes", verificarRol(["cliente"]), filtrarPlantasPorRol(), crearSolicitud);
+router.post("/solicitudes", verificarRol(["cliente"]), filtrarPlantasPorRol(), idempotencia(), crearSolicitud);
 router.get("/solicitudes", ...adminOCliente, obtenerSolicitudes);
 router.post("/solicitudes/:id/descartar", ...admin, descartarSolicitud);
 

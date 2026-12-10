@@ -132,6 +132,9 @@ export const obtenerIncidencias = async (req, res) => {
             logger.log('👤 [CONTROLLER] Filtrando para cliente - userId:', req.usuarioId);
         }
         // ✅ Técnicos y Admin ven TODAS las incidencias de SUS plantas (filtrosPlanta ya aplicado)
+
+        // ?asignadas=mias: solo las asignadas al usuario (vista del técnico)
+        if (req.query.asignadas === 'mias') filtros.tecnicoAsignadoId = req.usuarioId;
         
         const incidencias = await Incidencia.obtenerTodas(
             parseInt(limite), 

@@ -3,7 +3,7 @@ import { Usuario } from "../models/usuarioModel.js";
 import { SolicitudCotizacion } from "../models/solicitudCotizacionModel.js";
 import EmailService from "../services/BrevoService.js";
 import { enviarPdfCotizacion } from "../services/pdfCotizacion.js";
-import { avisarCotizacionRespondida } from "../services/notificaciones.js";
+import { avisarCotizacionRespondida, avisarCotizacionEnviada } from "../services/notificaciones.js";
 import { puedeAccederPlanta } from "../middlewares/verificarPlantaRol.js";
 import { generarTokenRestablecimiento, hashearToken } from "../utils/otp.js";
 import {
@@ -260,6 +260,7 @@ export const enviarCotizacion = async (req, res) => {
         }
 
         logger.log(`📧 [COTIZACIÓN] ${actualizada.numero} enviada a ${actualizada.clienteEmail} (correo: ${emailEnviado})`);
+        avisarCotizacionEnviada(actualizada);
         res.json({
             success: true,
             message: emailEnviado

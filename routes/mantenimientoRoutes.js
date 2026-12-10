@@ -23,6 +23,8 @@ import {
 } from "../controllers/mantenimientoController.js";
 import { verificarToken, verificarRol } from "../middlewares/verificarToken.js";
 import { filtrarPlantasPorRol, exigirAccesoPlanta, exigirAccesoRecurso } from "../middlewares/verificarPlantaRol.js";
+import { idempotencia } from "../middlewares/idempotencia.js";
+import { asignarTecnico } from "../controllers/asignacionController.js";
 import { uploadMantenimientos, conErroresDeSubida } from "../middlewares/upload.js";
 import { limitarPdfConFotos } from "../middlewares/limitesPdf.js";
 
@@ -70,6 +72,7 @@ router.post("/:id/fotos",
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
     exigirAccesoRecurso('mantenimiento'),
+    idempotencia(),
     conErroresDeSubida(uploadMantenimientos.array('fotos', 10)),
     subirFotos
 );
@@ -93,6 +96,7 @@ router.post("/:id/materiales",
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
     exigirAccesoRecurso('mantenimiento'),
+    idempotencia(),
     agregarMateriales
 );
 
@@ -108,6 +112,7 @@ router.post("/",
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Para validar la plantaId del body
     exigirAccesoPlanta('body.plantId'),
+    idempotencia(),
     crearMantenimiento
 );
 
@@ -122,6 +127,7 @@ router.post("/:id/completar",
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
     exigirAccesoRecurso('mantenimiento'),
+    idempotencia(),
     conErroresDeSubida(uploadMantenimientos.array('fotos', 10)), 
     completarMantenimiento
 );
@@ -141,11 +147,20 @@ router.patch("/:id/estado",
     cambiarEstadoMantenimiento
 );
 
+// Técnico asignado ({ tecnicoId } o null): solo admin
+router.patch("/:id/tecnico",
+    verificarRol(['admin']),
+    filtrarPlantasPorRol(),
+    exigirAccesoRecurso('mantenimiento'),
+    asignarTecnico('mantenimiento')
+);
+
 // ==================== RUTAS PARA CHECKLIST ====================
 router.post("/:id/checklist", 
     verificarRol(['admin', 'tecnico']), 
     filtrarPlantasPorRol(), // ✅ Verifica que sea de su planta
     exigirAccesoRecurso('mantenimiento'),
+    idempotencia(),
     agregarItemChecklist
 );
 

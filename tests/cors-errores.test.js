@@ -50,6 +50,7 @@ describe("CORS", () => {
       assert.equal(r.headers["access-control-allow-origin"], PERMITIDO, url);
       assert.match(r.headers["access-control-allow-methods"], /PATCH/);
       assert.match(r.headers["access-control-allow-headers"], /Authorization/);
+      assert.match(r.headers["access-control-allow-headers"], /Idempotency-Key/, "la web también puede mandar Idempotency-Key");
     }
   });
 });

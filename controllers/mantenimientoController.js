@@ -7,7 +7,8 @@ import PDFDocument from 'pdfkit';
 import { logger } from "../utils/logger.js";
 import { esImagenValida, enviarImagen } from "../utils/archivos.js";
 import { ESTADOS_MANTENIMIENTO, TIPOS_MANTENIMIENTO, validarEnum, validarMateriales } from "../utils/validacion.js";
-import { avisarSiMantenimientoCompletado } from "../services/notificaciones.js";
+import { avisarSiMantenimientoCompletado, avisarTecnicoAsignado } from "../services/notificaciones.js";
+import { validarTecnicoAsignable } from "./asignacionController.js";
 
 const TIPOS_FOTO = ['antes', 'despues'];
 
@@ -109,6 +110,22 @@ export const crearMantenimiento = async (req, res) => {
             });
         }
 
+        // Técnico asignado (opcional): solo un admin lo elige al programar
+        let tecnicoAsignadoId = null;
+        if (req.body.tecnicoAsignadoId !== undefined && req.body.tecnicoAsignadoId !== null) {
+            if (!['admin', 'superadmin'].includes(req.usuario?.rol)) {
+                return res.status(403).json({
+                    success: false,
+                    message: "Solo un administrador puede asignar el técnico"
+                });
+            }
+            const validacion = await validarTecnicoAsignable(req.body.tecnicoAsignadoId, plantId);
+            if (validacion.error) {
+                return res.status(400).json({ success: false, message: validacion.error });
+            }
+            tecnicoAsignadoId = validacion.tecnicoId;
+        }
+
         logger.log('✅ Validaciones pasadas - Creando mantenimiento...');
 
         // ✅ CREAR MANTENIMIENTO CON VALORES POR DEFECTO DEL ESQUEMA
@@ -118,7 +135,8 @@ export const crearMantenimiento = async (req, res) => {
             tipo: tipo || 'preventivo', // Valor por defecto según tu schema
             descripcion: descripcion.trim(),
             fechaProgramada: fechaProgramada, // Ya validado como Date
-            estado: estado || 'pendiente' // Valor por defecto según tu schema
+            estado: estado || 'pendiente', // Valor por defecto según tu schema
+            tecnicoAsignadoId
         };
 
         logger.log('🔧 Datos para crear mantenimiento:', datosMantenimiento);
@@ -173,6 +191,7 @@ export const crearMantenimiento = async (req, res) => {
                 ]
             }
         });
+        avisarTecnicoAsignado('mantenimiento', null, nuevoMantenimiento, req.usuarioId);
 
     } catch (error) {
         logger.log("❌ Error al crear mantenimiento:", error);
@@ -459,7 +478,7 @@ export const eliminarMantenimiento = async (req, res) => {
 
 export const obtenerMantenimientos = async (req, res) => {
     try {
-        const { limite = 50, pagina = 1, estado, tipo, plantaId } = req.query;
+        const { limite = 50, pagina = 1, estado, tipo, plantaId, asignadas } = req.query;
         
         logger.log('🔒 [SEGURIDAD] === VERIFICANDO PERMISOS ===');
         logger.log('🔒 [SEGURIDAD] Usuario:', req.usuario?.email);
@@ -487,7 +506,9 @@ export const obtenerMantenimientos = async (req, res) => {
         const filtrosCombinados = {
             ...filtrosSeguridad,
             ...(estado && { estado }),
-            ...(tipo && { tipo })
+            ...(tipo && { tipo }),
+            // ?asignadas=mias: solo los asignados al usuario (vista del técnico)
+            ...(asignadas === 'mias' && { tecnicoAsignadoId: req.usuarioId })
         };
 
         logger.log('🔒 [SEGURIDAD] Filtros finales aplicados:', filtrosCombinados);
