@@ -9,6 +9,7 @@
     "dev": "nodemon index.js",
     "build": "npm install --only=production",
     "seed": "node db/seed.js",
+    "db:instalar": "node db/instalar.js",
     "test": "node --import ./tests/preparar.js --test --test-concurrency=1 \"tests/**/*.test.js\""
   },
   "keywords": [
@@ -23,7 +24,7 @@
     "node": ">=18.0.0"
   },
   "dependencies": {
-    "bcryptjs": "^3.0.2",
+    "bcrypt": "^6.0.0",
     "compression": "^1.8.1",
     "cookie-parser": "^1.4.7",
     "dotenv": "^17.2.1",

@@ -14,9 +14,9 @@ import {
     completarIncidencia,
     generarReportePDF,
     obtenerIncidenciaCompleta,
+    obtenerFoto,
     eliminarFoto,
-    eliminarMaterial,
-    obtenerImagenFoto
+    eliminarMaterial
 } from "../controllers/incidenciaController.js";
 import { verificarToken, verificarRol } from "../middlewares/verificarToken.js";
 import { filtrarPlantasPorRol, exigirAccesoPlanta, exigirAccesoRecurso } from "../middlewares/verificarPlantaRol.js";
@@ -29,6 +29,7 @@ import {
     preflightMiddleware 
 } from "../middlewares/corsUpload.js";
 import { logger } from "../utils/logger.js";
+import { limitarPdfConFotos } from "../middlewares/limitesPdf.js";
 
 const router = express.Router();
 
@@ -60,18 +61,19 @@ router.post("/:id/fotos",
     subirFotos                      // 5. Controlador final
 );
 
-// Imagen de una foto: el detalle trae `url` en cada foto, no los bytes
-router.get("/:id/fotos/:fotoId/imagen",
-    filtrarPlantasPorRol(),
-    exigirAccesoRecurso('incidencia'),
-    obtenerImagenFoto
-);
-
 // ==================== RUTAS DE REPORTE PDF ====================
 router.get("/:id/reporte-pdf", 
     filtrarPlantasPorRol(),
     exigirAccesoRecurso('incidencia'),
+    limitarPdfConFotos,
     generarReportePDF
+);
+
+// Bytes de una foto (el JSON de /completa solo trae su url)
+router.get("/:id/fotos/:fotoId", 
+    filtrarPlantasPorRol(),
+    exigirAccesoRecurso('incidencia'),
+    obtenerFoto
 );
 
 router.get("/:id/completa", 

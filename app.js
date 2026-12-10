@@ -3,8 +3,9 @@ import express from "express";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import compression from "compression";
-import rateLimit from "express-rate-limit";
-import { testConnection } from "./db/connectDB.js";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import jwt from "jsonwebtoken";
+import { pingBD } from "./db/connectDB.js";
 import EmailService from "./services/BrevoService.js";
 
 // Importar rutas
@@ -24,7 +25,6 @@ import { logger } from "./utils/logger.js";
 import { allowedOrigins, aplicarCabecerasCors } from "./config/cors.js";
 import { limpiarArchivosTemporales } from "./utils/archivos.js";
 import { autenticarYAutorizar } from "./middlewares/verificarToken.js";
-import { limitadorApi } from "./middlewares/limiteSolicitudes.js";
 
 
 const app = express();
@@ -45,7 +45,12 @@ app.disable('x-powered-by');
 
 // ==================== TRUST PROXY (IMPORTANTE PARA NGINX) ====================
 // Antes de los rate limit, para que req.ip sea la IP real del cliente
-app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal', '172.26.10.94']);
+// TRUST_PROXY: número de proxies delante de la app (en Render, ver
+// docs/despliegue-render.md). Sin definir: el Nginx propio del servidor anterior.
+const trustProxy = process.env.TRUST_PROXY;
+app.set('trust proxy', trustProxy && /^\d+$/.test(trustProxy)
+  ? parseInt(trustProxy, 10)
+  : ['loopback', 'linklocal', 'uniquelocal', '172.26.10.94']);
 
 // 🔧 DIAGNÓSTICO MEJORADO - AL INICIO
 logger.log('🚀 ==========================================');
@@ -116,9 +121,46 @@ const contactLimiter = rateLimit({
   skipSuccessfulRequests: false
 });
 
-// Global de /api: por usuario si trae un JWT válido, si no por IP
-// (ver middlewares/limiteSolicitudes.js)
-app.use('/api/', limitadorApi);
+// Límite global: por usuario si trae un token válido, por IP si no. Antes era
+// solo por IP (100 / 15 min): una oficina o una red móvil comparten IP y unos
+// pocos usuarios agotaban el cupo de todos.
+const usuarioDelToken = (req) => {
+  const auth = req.headers.authorization;
+  const token = auth?.startsWith('Bearer ') ? auth.slice(7) : req.cookies?.token;
+  if (!token) return null;
+  try {
+    return jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] }).usuarioId ?? null;
+  } catch {
+    return null;
+  }
+};
+
+const limiteEntorno = (variable, valorProduccion) => {
+  const valor = Number(process.env[variable]);
+  if (valor > 0) return valor;
+  return esProduccion ? valorProduccion : valorProduccion * 10;
+};
+const LIMITE_POR_USUARIO = limiteEntorno('RATE_LIMIT_USUARIO', 1000);
+const LIMITE_POR_IP = limiteEntorno('RATE_LIMIT_IP', 300);
+
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutos
+  keyGenerator: (req) => {
+    const usuarioId = usuarioDelToken(req);
+    req.limiteUsuarioId = usuarioId;
+    return usuarioId ? `usuario:${usuarioId}` : `ip:${ipKeyGenerator(req.ip)}`;
+  },
+  max: (req) => (req.limiteUsuarioId ? LIMITE_POR_USUARIO : LIMITE_POR_IP),
+  message: { 
+    success: false, 
+    message: 'Demasiadas solicitudes, por favor intente después de 15 minutos' 
+  },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+// Aplicar rate limiting
+app.use('/api/', apiLimiter);
 
 // ==================== LOGGING MEJORADO ====================
 app.use((req, res, next) => {
@@ -171,7 +213,7 @@ app.use("/api/contact", contactLimiter, contactRoutes);
 // Health check público: solo estado, sin detalles de infraestructura
 app.get("/api/health", async (req, res) => {
   try {
-    const dbStatus = await testConnection();
+    const dbStatus = await pingBD();
     res.status(dbStatus ? 200 : 503).json({
       success: !!dbStatus,
       status: dbStatus ? "healthy" : "degraded",
@@ -191,7 +233,10 @@ app.get("/api/config", ...autenticarYAutorizar(['superadmin']), (req, res) => {
     api: {
       version: "1.0.0",
       environment: process.env.NODE_ENV,
-      cors: { allowedOrigins }
+      cors: { allowedOrigins },
+      // IP con la que la API ve al cliente: sirve para comprobar TRUST_PROXY
+      // (debe ser tu IP pública, no la de un proxy)
+      ipCliente: req.ip
     },
     services: {
       database: {

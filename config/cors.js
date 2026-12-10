@@ -16,7 +16,14 @@ export const allowedOrigins = [
   // Desarrollo
   'http://localhost:3000',
   'http://localhost:5173',
-  'http://localhost:8080'
+  'http://localhost:8080',
+
+  // Extra desde el entorno, separados por coma (p. ej. el dominio del frontend
+  // en Vercel/Netlify): CORS_ORIGINS=https://mi-app.vercel.app,https://otro.cl
+  ...(process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean)
 ];
 
 export const esOrigenPermitido = (origin) => !!origin && allowedOrigins.includes(origin);

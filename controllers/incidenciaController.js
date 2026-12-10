@@ -4,8 +4,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import PDFDocument from 'pdfkit';
 import { logger } from "../utils/logger.js";
-import { esImagenValida } from "../utils/archivos.js";
-import { enviarImagen } from "../utils/imagenes.js";
+import { esImagenValida, enviarImagen } from "../utils/archivos.js";
 import { ESTADOS_INCIDENCIA, validarEnum, validarMateriales } from "../utils/validacion.js";
 import { avisarSiIncidenciaResuelta } from "../services/notificaciones.js";
 
@@ -636,27 +635,27 @@ export const obtenerIncidenciaCompleta = async (req, res) => {
     }
 };
 
-// Imagen de una foto (bytes). El detalle (/completa) ya no trae los bytes:
-// trae `url` de cada foto, que apunta aquí.
-export const obtenerImagenFoto = async (req, res) => {
+// Una foto (bytes de la imagen). El acceso a la planta lo verifica exigirAccesoRecurso;
+// aquí, igual que en /completa, el cliente solo ve las de sus incidencias.
+export const obtenerFoto = async (req, res) => {
     try {
         const { id, fotoId } = req.params;
+        const foto = await Incidencia.obtenerFoto(id, fotoId);
 
-        // El cliente solo ve las fotos de las incidencias que él reportó
-        if (req.usuario?.rol === 'cliente') {
-            const incidencia = await Incidencia.buscarPorId(id);
-            if (!incidencia || incidencia.userId !== req.usuarioId) {
-                return res.status(403).json({
-                    success: false,
-                    message: "No tienes permisos para ver esta incidencia"
-                });
-            }
+        if (!foto || !foto.datos_imagen) {
+            return res.status(404).json({ success: false, message: "Foto no encontrada" });
         }
 
-        const datos = await Incidencia.obtenerImagenFoto(fotoId, id);
-        return enviarImagen(res, datos);
+        if (req.usuario?.rol === 'cliente' && foto.userId !== req.usuarioId) {
+            return res.status(403).json({
+                success: false,
+                message: "No tienes permisos para ver esta incidencia"
+            });
+        }
+
+        return enviarImagen(res, foto.datos_imagen);
     } catch (error) {
-        logger.log("Error al obtener imagen de foto:", error);
+        console.error("❌ Error al obtener foto de incidencia:", error.message);
         res.status(500).json({ success: false, message: error.message });
     }
 };
@@ -730,7 +729,7 @@ export const generarReportePDF = async (req, res) => {
         logger.log('🎯 [PDF] Generando PDF para incidencia:', id);
         logger.log('🔄 [PDF] VERSIÓN FINAL - Con nombre de materiales');
 
-        // Obtener datos completos
+        // Obtener datos completos (con los bytes de las fotos: el PDF las incluye)
         const incidencia = await Incidencia.buscarCompletaPorId(id, { conImagenes: true });
         
         if (!incidencia) {

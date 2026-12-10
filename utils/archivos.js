@@ -1,5 +1,10 @@
 import fs from "fs";
 
+// Tamaño máximo por foto en MB (default 10). Las fotos se guardan en la BD:
+// en TiDB Cloud cada fila admite como máximo 6 MB, así que allí usar MAX_FOTO_MB=5.
+export const MAX_FOTO_MB = Number(process.env.MAX_FOTO_MB) > 0 ? Number(process.env.MAX_FOTO_MB) : 10;
+export const TAMANO_MAXIMO_FOTO = MAX_FOTO_MB * 1024 * 1024;
+
 // Firmas (magic bytes) de los formatos de imagen aceptados.
 // El mimetype y la extensión los declara el cliente: no bastan.
 // Devuelve el Content-Type real de la imagen, o null si no es un formato aceptado.
@@ -20,6 +25,21 @@ export const tipoMimeImagen = (buffer) => {
 };
 
 export const esImagenValida = (buffer) => tipoMimeImagen(buffer) !== null;
+// Responde una foto guardada en la BD. Una foto nunca cambia (borrar y subir
+// crea otro id), así que el navegador/app puede guardarla en caché una semana.
+export const enviarImagen = (res, buffer) => {
+    const tipo = tipoMimeImagen(buffer);
+    if (!tipo) {
+        return res.status(404).json({ success: false, message: "Foto no disponible" });
+    }
+    res.set({
+        "Content-Type": tipo,
+        "Content-Length": buffer.length,
+        "Cache-Control": "private, max-age=604800, immutable",
+        "X-Content-Type-Options": "nosniff"
+    });
+    return res.end(buffer);
+};
 
 // Borra los archivos temporales de multer de una petición (si existen).
 export const borrarArchivosTemporales = (req) => {

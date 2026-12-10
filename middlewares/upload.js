@@ -3,6 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
 import crypto from 'crypto';
+import { TAMANO_MAXIMO_FOTO, MAX_FOTO_MB } from '../utils/archivos.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -58,7 +59,7 @@ const fileFilter = (req, file, cb) => {
 const uploadIncidencias = multer({
     storage: storageIncidencias,
     limits: {
-        fileSize: 10 * 1024 * 1024, // 10MB máximo
+        fileSize: TAMANO_MAXIMO_FOTO, // MAX_FOTO_MB (default 10MB)
         files: 10 // Máximo 10 archivos
     },
     fileFilter: fileFilter
@@ -68,7 +69,7 @@ const uploadIncidencias = multer({
 const uploadMantenimientos = multer({
     storage: storageMantenimientos,
     limits: {
-        fileSize: 10 * 1024 * 1024, // 10MB máximo
+        fileSize: TAMANO_MAXIMO_FOTO, // MAX_FOTO_MB (default 10MB)
         files: 10 // Máximo 10 archivos
     },
     fileFilter: fileFilter
@@ -89,7 +90,7 @@ export const handleUploadError = (error, req, res, next) => {
         if (error.code === 'LIMIT_FILE_SIZE') {
             return res.status(400).json({
                 success: false,
-                message: 'El archivo es demasiado grande (máximo 10MB)'
+                message: `El archivo es demasiado grande (máximo ${MAX_FOTO_MB}MB)`
             });
         }
         if (error.code === 'LIMIT_FILE_COUNT') {

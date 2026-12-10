@@ -565,9 +565,8 @@ static async obtenerMantenimientosVencidos(filtros = {}) {
 
 
 // Buscar mantenimiento completo con fotos y materiales
-// Detalle con fotos (sin los bytes), materiales y checklist.
-// conImagenes: true solo para el PDF, que necesita los bytes de cada foto.
-// El JSON trae en cada foto la `url` (relativa a /api) para pedir su imagen.
+// Sin opciones NO trae los bytes de las fotos (datos_imagen): cada foto lleva
+// una url para pedirla aparte. Solo el PDF necesita las imágenes ({ conImagenes: true }).
 static async buscarCompletoPorId(id, { conImagenes = false } = {}) {
     try {
         const [mantenimientos] = await pool.execute(
@@ -589,17 +588,13 @@ static async buscarCompletoPorId(id, { conImagenes = false } = {}) {
         // Obtener fotos
         const columnaImagen = conImagenes ? 'datos_imagen' : 'LENGTH(datos_imagen) AS bytes';
         const [fotos] = await pool.execute(
-            `SELECT id, tipo, ruta_archivo, descripcion, ${columnaImagen}, created_at
-             FROM mantenimiento_fotos
+            `SELECT id, tipo, ruta_archivo, descripcion, created_at${conImagenes ? ', datos_imagen' : ''}
+             FROM mantenimiento_fotos 
              WHERE mantenimiento_id = ?
              ORDER BY tipo, created_at`,
             [id]
         );
-        for (const foto of fotos) {
-            foto.url = `/mantenimientos/${id}/fotos/${foto.id}/imagen`;
-            if (!conImagenes) foto.bytes = foto.bytes === null ? null : Number(foto.bytes);
-        }
-        mantenimiento.fotos = fotos;
+        mantenimiento.fotos = fotos.map((foto) => ({ ...foto, url: `/api/mantenimientos/${id}/fotos/${foto.id}` }));
         
         // Obtener materiales
         const [materiales] = await pool.execute(
@@ -617,6 +612,19 @@ static async buscarCompletoPorId(id, { conImagenes = false } = {}) {
         return mantenimiento;
     } catch (error) {
         throw new Error(`Error al buscar mantenimiento completo: ${error.message}`);
+    }
+}
+
+// Bytes de una foto (para GET /mantenimientos/:id/fotos/:fotoId)
+static async obtenerFoto(mantenimientoId, fotoId) {
+    try {
+        const [filas] = await pool.execute(
+            `SELECT datos_imagen FROM mantenimiento_fotos WHERE id = ? AND mantenimiento_id = ?`,
+            [fotoId, mantenimientoId]
+        );
+        return filas[0] || null;
+    } catch (error) {
+        throw new Error(`Error al obtener foto: ${error.message}`);
     }
 }
 
@@ -783,14 +791,6 @@ static async obtenerEstadisticasReporte(mantenimientoId) {
     }
 }
 
-// Bytes de una foto (solo si pertenece al mantenimiento indicado)
-static async obtenerImagenFoto(fotoId, mantenimientoId) {
-    const [filas] = await pool.execute(
-        `SELECT datos_imagen FROM mantenimiento_fotos WHERE id = ? AND mantenimiento_id = ?`,
-        [fotoId, mantenimientoId]
-    );
-    return filas[0]?.datos_imagen || null;
-}
 
 // Eliminar foto de mantenimiento
 static async eliminarFoto(fotoId, mantenimientoId) {

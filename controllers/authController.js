@@ -1,6 +1,6 @@
-import bcryptjs from "bcryptjs";
+import bcrypt from "bcrypt";
 import crypto from "crypto";
-import { generarTokenYEstablecerCookie } from "../utils/generarTokenYEstablecerCookie.js";
+import { generarTokenYEstablecerCookie, limpiarCookieToken } from "../utils/generarTokenYEstablecerCookie.js";
 import  EmailService  from "../services/BrevoService.js";
 import { Usuario } from "../models/usuarioModel.js";
 import { logger } from "../utils/logger.js";
@@ -20,7 +20,7 @@ const MINUTOS_EXPIRACION_RESET = 60;
 const MENSAJE_CODIGO_INVALIDO = "Código inválido o expirado. Solicita uno nuevo si es necesario.";
 // Hash bcrypt de relleno: se compara cuando el email no existe para que el login
 // tarde lo mismo exista o no el usuario (evita enumeración por tiempo de respuesta).
-const HASH_RELLENO = bcryptjs.hashSync(crypto.randomBytes(16).toString("hex"), 10);
+const HASH_RELLENO = bcrypt.hashSync(crypto.randomBytes(16).toString("hex"), 10);
 
 // Identifica al usuario que verifica: por email del body o, si no viene,
 // por el JWT que se entrega al registrarse (cookie o header Authorization).
@@ -79,7 +79,7 @@ export const registrar = async (req, res) => {
       return res.status(400).json({ success: false, message: "El usuario ya existe" });
     }
 
-    const contraseñaHasheada = await bcryptjs.hash(password, 10);
+    const contraseñaHasheada = await bcrypt.hash(password, 10);
     
     // Código de verificación de 6 dígitos (criptográfico). En BD solo se guarda su hash.
     const codigoVerificacion = generarCodigoOTP();
@@ -247,7 +247,7 @@ export const iniciarSesion = async (req, res) => {
     // Buscar usuario. Se compara la contraseña siempre (con un hash de relleno si
     // no existe) para que la respuesta no revele qué emails están registrados.
     const usuario = await Usuario.buscarPorEmail(email);
-    const esContraseñaValida = await bcryptjs.compare(
+    const esContraseñaValida = await bcrypt.compare(
       String(password),
       usuario ? usuario.password_hash : HASH_RELLENO
     );
@@ -301,7 +301,7 @@ export const iniciarSesion = async (req, res) => {
 };
 
 export const cerrarSesion = async (req, res) => {
-  res.clearCookie("token");
+  limpiarCookieToken(res);
   res.status(200).json({ 
     success: true, 
     message: "Sesión cerrada correctamente" 
@@ -379,7 +379,7 @@ export const restablecerContraseña = async (req, res) => {
     }
 
     // actualizarContraseña borra el resetToken (un solo uso) e invalida los JWT anteriores
-    const contraseñaHasheada = await bcryptjs.hash(password, 10);
+    const contraseñaHasheada = await bcrypt.hash(password, 10);
     await Usuario.actualizarContraseña(usuario.id, contraseñaHasheada);
 
     // El link llegó a su email: eso prueba que es suyo. Si la cuenta seguía sin
@@ -589,7 +589,7 @@ export const cambiarContraseña = async (req, res) => {
     }
 
     logger.log('🔑 [AUTH CONTROLLER] Verificando contraseña actual...');
-    const esContraseñaValida = await bcryptjs.compare(contraseñaActual, usuario.password_hash);
+    const esContraseñaValida = await bcrypt.compare(contraseñaActual, usuario.password_hash);
     
     if (!esContraseñaValida) {
       logger.log('❌ [AUTH CONTROLLER] Contraseña actual incorrecta');
@@ -600,7 +600,7 @@ export const cambiarContraseña = async (req, res) => {
     }
 
     logger.log('🔑 [AUTH CONTROLLER] Hasheando nueva contraseña...');
-    const nuevaContraseñaHasheada = await bcryptjs.hash(nuevaContraseña, 10);
+    const nuevaContraseñaHasheada = await bcrypt.hash(nuevaContraseña, 10);
     await Usuario.actualizarContraseña(req.usuarioId, nuevaContraseñaHasheada);
 
     // Cambiar la contraseña invalida los JWT anteriores (incluido el actual):

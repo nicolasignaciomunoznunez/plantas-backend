@@ -1,5 +1,19 @@
 import jwt from "jsonwebtoken";
 
+// Opciones de la cookie "token". Si el frontend vive en otro dominio (p. ej.
+// Vercel + Render), el navegador solo la envía con SameSite=None y Secure:
+// COOKIE_SAMESITE=none. Por defecto "strict" (frontend y API en el mismo sitio).
+const opcionesCookieBase = () => {
+    const valor = (process.env.COOKIE_SAMESITE || "strict").toLowerCase();
+    const sameSite = ["strict", "lax", "none"].includes(valor) ? valor : "strict";
+    return {
+        httpOnly: true,
+        // SameSite=None exige Secure (los navegadores rechazan la cookie si no)
+        secure: process.env.NODE_ENV === "production" || sameSite === "none",
+        sameSite,
+    };
+};
+
 export const generarTokenYEstablecerCookie = (res, usuarioId) => {
     // Generar token JWT
     const token = jwt.sign(
@@ -10,9 +24,7 @@ export const generarTokenYEstablecerCookie = (res, usuarioId) => {
 
     // Establecer cookie HTTP-only
     res.cookie("token", token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
+        ...opcionesCookieBase(),
         maxAge: 15 * 24 * 60 * 60 * 1000, // 15 días
     });
 
@@ -30,9 +42,7 @@ export const generarToken = (usuarioId) => {
 
 export const establecerCookie = (res, token, opciones = {}) => {
     const opcionesPorDefecto = {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
+        ...opcionesCookieBase(),
         maxAge: 15 * 24 * 60 * 60 * 1000, // 15 días
     };
 
@@ -48,9 +58,6 @@ export const generarTokenYEstablecerCookieModular = (res, usuarioId) => {
 
 // Función para limpiar cookie (logout)
 export const limpiarCookieToken = (res) => {
-    res.clearCookie("token", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-    });
+    // Mismas opciones que al crearla: si no, el navegador ignora el borrado
+    res.clearCookie("token", opcionesCookieBase());
 };
