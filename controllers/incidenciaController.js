@@ -4,7 +4,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import PDFDocument from 'pdfkit';
 import { logger } from "../utils/logger.js";
-import { esImagenValida } from "../utils/archivos.js";
+import { esImagenValida, enviarImagen } from "../utils/archivos.js";
 import { ESTADOS_INCIDENCIA, validarEnum, validarMateriales } from "../utils/validacion.js";
 import { avisarSiIncidenciaResuelta } from "../services/notificaciones.js";
 
@@ -632,6 +632,31 @@ export const obtenerIncidenciaCompleta = async (req, res) => {
     }
 };
 
+// Una foto (bytes de la imagen). El acceso a la planta lo verifica exigirAccesoRecurso;
+// aquí, igual que en /completa, el cliente solo ve las de sus incidencias.
+export const obtenerFoto = async (req, res) => {
+    try {
+        const { id, fotoId } = req.params;
+        const foto = await Incidencia.obtenerFoto(id, fotoId);
+
+        if (!foto || !foto.datos_imagen) {
+            return res.status(404).json({ success: false, message: "Foto no encontrada" });
+        }
+
+        if (req.usuario?.rol === 'cliente' && foto.userId !== req.usuarioId) {
+            return res.status(403).json({
+                success: false,
+                message: "No tienes permisos para ver esta incidencia"
+            });
+        }
+
+        return enviarImagen(res, foto.datos_imagen);
+    } catch (error) {
+        console.error("❌ Error al obtener foto de incidencia:", error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
 // ✅ NUEVO: Eliminar foto
 export const eliminarFoto = async (req, res) => {
     try {
@@ -701,8 +726,8 @@ export const generarReportePDF = async (req, res) => {
         logger.log('🎯 [PDF] Generando PDF para incidencia:', id);
         logger.log('🔄 [PDF] VERSIÓN FINAL - Con nombre de materiales');
 
-        // Obtener datos completos
-        const incidencia = await Incidencia.buscarCompletaPorId(id);
+        // Obtener datos completos (con los bytes de las fotos: el PDF las incluye)
+        const incidencia = await Incidencia.buscarCompletaPorId(id, { conImagenes: true });
         
         if (!incidencia) {
             return res.status(404).json({ success: false, message: "Incidencia no encontrada" });

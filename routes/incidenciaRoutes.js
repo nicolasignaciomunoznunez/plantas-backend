@@ -14,6 +14,7 @@ import {
     completarIncidencia,
     generarReportePDF,
     obtenerIncidenciaCompleta,
+    obtenerFoto,
     eliminarFoto,
     eliminarMaterial
 } from "../controllers/incidenciaController.js";
@@ -26,6 +27,7 @@ import {
     preflightMiddleware 
 } from "../middlewares/corsUpload.js";
 import { logger } from "../utils/logger.js";
+import { limitarPdfConFotos } from "../middlewares/limitesPdf.js";
 
 const router = express.Router();
 
@@ -60,7 +62,15 @@ router.post("/:id/fotos",
 router.get("/:id/reporte-pdf", 
     filtrarPlantasPorRol(),
     exigirAccesoRecurso('incidencia'),
+    limitarPdfConFotos,
     generarReportePDF
+);
+
+// Bytes de una foto (el JSON de /completa solo trae su url)
+router.get("/:id/fotos/:fotoId", 
+    filtrarPlantasPorRol(),
+    exigirAccesoRecurso('incidencia'),
+    obtenerFoto
 );
 
 router.get("/:id/completa", 

@@ -1,6 +1,7 @@
 // routes/authRoutes.js - VERSIÓN COMPLETA CON FILTROS DE PLANTAS
 import express from "express";
 import rateLimit from "express-rate-limit";
+import { limitarConcurrencia } from "../middlewares/limitarConcurrencia.js";
 import {
     registrar,
     verificarEmail,
@@ -47,6 +48,21 @@ const limitadorCodigos = crearLimitador(10, 'Demasiados intentos. Espera 15 minu
 const limitadorLogin = crearLimitador(10, 'Demasiados intentos de inicio de sesión. Espera 15 minutos.', { skipSuccessfulRequests: true });
 const limitadorRegistro = crearLimitador(5, 'Demasiados registros desde esta IP. Espera 15 minutos.');
 
+// Login por cuenta: frena la fuerza bruta repartida entre muchas IP. Algo más
+// alto que el de IP para que un tercero no pueda bloquear fácilmente a un usuario.
+const limitadorLoginPorCuenta = crearLimitador(20, 'Demasiados intentos fallidos para esta cuenta. Espera 15 minutos.', {
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => `cuenta:${String(req.body?.email || '').trim().toLowerCase()}`
+});
+
+// bcrypt consume CPU (Render Free tiene 0,1 CPU): pocos logins a la vez, el
+// resto espera en cola, para que una ráfaga de logins no congele toda la API.
+const colaLogin = limitarConcurrencia({
+  maximo: 2,
+  enEspera: 30,
+  mensaje: 'Hay muchos inicios de sesión en este momento. Intenta nuevamente en unos segundos.'
+});
+
 // Express compara la ruta con la URL tal como llega, y los navegadores/axios
 // codifican la "ñ" (contrase%C3%B1a): se registra cada ruta con ñ en ambas formas.
 const conEnie = (ruta) => [ruta, encodeURI(ruta)];
@@ -55,7 +71,7 @@ const conEnie = (ruta) => [ruta, encodeURI(ruta)];
 router.post("/registrar", limitadorRegistro, registrar);
 router.post("/verificar-email", limitadorCodigos, verificarEmail);
 router.post("/reenviar-codigo", limitadorCodigos, reenviarCodigoVerificacion);
-router.post("/iniciar-sesion", limitadorLogin, iniciarSesion);
+router.post("/iniciar-sesion", limitadorLogin, limitadorLoginPorCuenta, colaLogin, iniciarSesion);
 router.post(conEnie("/olvide-contraseña"), limitadorCodigos, olvideContraseña);
 router.post(conEnie("/restablecer-contraseña/:token"), limitadorCodigos, restablecerContraseña);
 

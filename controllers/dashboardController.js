@@ -24,6 +24,11 @@ const getDashboardCache = (usuarioId, key) => {
 
 const updateDashboardCache = (usuarioId, key, data) => {
   const cacheKey = `${usuarioId}:${key}`;
+  // Quitar entradas vencidas para que la caché no crezca sin límite
+  const ahora = Date.now();
+  for (const [clave, entrada] of Object.entries(dashboardCache.data)) {
+    if (ahora - entrada.timestamp >= dashboardCache.CACHE_TTL) delete dashboardCache.data[clave];
+  }
   dashboardCache.data[cacheKey] = {
     data,
     timestamp: Date.now()

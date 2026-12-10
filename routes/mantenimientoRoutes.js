@@ -15,6 +15,7 @@ import {
     obtenerMantenimientoCompleto,
     iniciarMantenimiento,
     completarMantenimiento,
+    obtenerFoto,
     eliminarFoto,
     eliminarMaterial,
     generarReportePDF,
@@ -23,6 +24,7 @@ import {
 import { verificarToken, verificarRol } from "../middlewares/verificarToken.js";
 import { filtrarPlantasPorRol, exigirAccesoPlanta, exigirAccesoRecurso } from "../middlewares/verificarPlantaRol.js";
 import { uploadMantenimientos, conErroresDeSubida } from "../middlewares/upload.js";
+import { limitarPdfConFotos } from "../middlewares/limitesPdf.js";
 
 const router = express.Router();
 
@@ -70,6 +72,13 @@ router.post("/:id/fotos",
     exigirAccesoRecurso('mantenimiento'),
     conErroresDeSubida(uploadMantenimientos.array('fotos', 10)),
     subirFotos
+);
+
+// Bytes de una foto (el JSON de /completo solo trae su url)
+router.get("/:id/fotos/:fotoId", 
+    filtrarPlantasPorRol(), // ✅ Verifica acceso al mantenimiento
+    exigirAccesoRecurso('mantenimiento'),
+    obtenerFoto
 );
 
 router.delete("/:id/fotos/:fotoId", 
@@ -151,6 +160,7 @@ router.put("/checklist/:itemId",
 router.get("/:id/reporte-pdf", 
     filtrarPlantasPorRol(), // ✅ Verifica acceso al mantenimiento
     exigirAccesoRecurso('mantenimiento'),
+    limitarPdfConFotos,
     generarReportePDF
 );
 

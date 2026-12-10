@@ -185,6 +185,17 @@ Todas están documentadas en `.env.example`. Las nuevas para este despliegue:
 | `CORS_ORIGINS` | Orígenes CORS extra, separados por coma. |
 | `TRUST_PROXY` | Número de proxies delante de la API (Render: 3, ver 3.1). |
 
+Opcionales de carga (los valores por defecto ya están pensados para Render Free, 512 MB y 0,1 CPU):
+
+| Variable | Por defecto | Para qué |
+|---|---|---|
+| `RATE_LIMIT_USUARIO` | 1000 | Peticiones por usuario con sesión cada 15 min. |
+| `RATE_LIMIT_IP` | 300 | Peticiones sin sesión por IP cada 15 min. |
+| `PDF_MAX_SIMULTANEOS` | 2 | PDFs con fotos generándose a la vez; el resto espera o recibe 503. |
+| `MYSQL_POOL` | 10 | Conexiones del pool a la BD. |
+| `MYSQL_COLA` | 100 | Peticiones que pueden esperar una conexión libre. |
+| `MYSQL_TIMEOUT_MS` | 20000 | Tiempo máximo de cada consulta. |
+
 ---
 
 ## 6. Cosas a tener en cuenta
@@ -195,6 +206,9 @@ Todas están documentadas en `.env.example`. Las nuevas para este despliegue:
 - **Espacio:** las fotos se guardan dentro de la BD. Con 5 GiB caben unas miles
   de fotos; si crece, conviene moverlas a un almacenamiento de archivos
   (Cloudflare R2 o S3) y guardar solo la ruta.
+- **Memoria (512 MB):** las fotos ya no van dentro del JSON de `/completa` y
+  `/completo`: cada foto trae una `url` (`/api/incidencias/:id/fotos/:fotoId`)
+  que devuelve la imagen. Los PDFs con fotos se generan de a 2 a la vez.
 - **Request Units:** si TiDB agota las 50 M RU del mes, rechaza conexiones hasta
   el mes siguiente. Puedes ver el consumo en el panel de TiDB.
 - **Secretos antiguos:** el `.env` viejo quedó en el historial de git. Usa
