@@ -16,7 +16,7 @@ const server = app.listen(PORT, '0.0.0.0', async () => {
   logger.log(`🌍 Ambiente: ${process.env.NODE_ENV}`);
   logger.log(`🔗 URL: http://localhost:${PORT}`);
   logger.log(`🌐 Externa: https://infraexpert.cl`);
-  logger.log(`🎯 Frontend: https://infraexpert.vercel.app`);
+  logger.log(`🎯 Frontend: ${process.env.CLIENT_URL || 'https://www.infraexpert.cl'}`);
   logger.log("==========================================");
   
   // Verificar conexiones

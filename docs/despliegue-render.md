@@ -89,7 +89,7 @@ Solo si quieres conservar usuarios, plantas, incidencias, etc.
 
 `db:instalar` crea las tablas que faltan, pero **no añade columnas** a tablas
 que ya existen. Cada vez que el código trae una migración nueva (por ejemplo
-`2026-12-09_tecnico_asignado.sql`), pon al día la BD de TiDB **antes o justo
+`2026-12-12_resumen_mantenimiento.sql`), pon al día la BD de TiDB **antes o justo
 después** de que Render despliegue, o la API responderá 500 (en los logs de
 Render: `Unknown column ...`):
 
@@ -129,8 +129,8 @@ El puerto será **2525** (ya viene en `render.yaml`): Render gratis bloquea 587.
    | `MYSQLHOST` | Host de TiDB |
    | `MYSQLUSER` | User de TiDB (con prefijo) |
    | `MYSQLPASSWORD` | Password de TiDB |
-   | `CLIENT_URL` | URL del frontend, p. ej. `https://infraexpert.vercel.app` |
-   | `CORS_ORIGINS` | Dominios del frontend que no estén ya en `config/cors.js`, separados por coma. Si usas `infraexpert.vercel.app` o `infraexpert.cl`, puedes dejarlo vacío. |
+   | `CLIENT_URL` | URL del frontend, p. ej. `https://www.infraexpert.cl` |
+   | `CORS_ORIGINS` | Dominios del frontend que no estén ya en `config/cors.js`, separados por coma. Si usas `infraexpert.cl` o `www.infraexpert.cl`, puedes dejarlo vacío. |
    | `EMAIL_USER` | Login SMTP de Brevo |
    | `EMAIL_APP_PASSWORD` | Clave SMTP de Brevo |
    | `EMAIL_FROM_ADDRESS` | Remitente verificado |
@@ -161,7 +161,7 @@ ver la IP real del visitante y no la de los proxies de Render (`TRUST_PROXY=3`).
 
 ## 4. Frontend Vite en Vercel
 
-Tu frontend ya vive en Vercel (`infraexpert.vercel.app`). Solo hay que apuntarlo
+Tu frontend ya vive en Vercel con el dominio `www.infraexpert.cl`. Solo hay que apuntarlo
 a la nueva API:
 
 1. Vercel → tu proyecto → **Settings → Environment Variables**.
@@ -178,7 +178,7 @@ Si usas React Router, agrega un `vercel.json` con
 no den 404 al recargar. En Netlify es igual: variable en *Site configuration →
 Environment variables* y un archivo `public/_redirects` con `/* /index.html 200`.
 
-**Sesión entre dominios:** el frontend (`vercel.app`) y la API (`onrender.com`)
+**Sesión entre dominios:** el frontend (`infraexpert.cl`) y la API (`onrender.com`)
 están en dominios distintos. La cookie ya se envía con `SameSite=None; Secure`
 (`COOKIE_SAMESITE=none`) y el frontend debe hacer las peticiones con
 `credentials: "include"` (fetch) o `withCredentials: true` (axios). Safari y

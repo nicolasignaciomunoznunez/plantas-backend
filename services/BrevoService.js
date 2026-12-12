@@ -481,6 +481,7 @@ export class EmailService {
       ['Completado el', escaparHtml(fechaLegible(mantenimiento.fechaRealizada))]
     ];
     if (mantenimiento.descripcion) filas.push(['Detalle', escaparHtml(mantenimiento.descripcion)]);
+    if (mantenimiento.resumenTrabajo) filas.push(['Trabajo realizado', escaparHtml(mantenimiento.resumenTrabajo)]);
     const url = urlPlataforma('mantenimientos');
     const html = EMAIL_TEMPLATES.trabajoTerminado({
       nombre: escaparHtml(userName),

@@ -748,7 +748,16 @@ export const iniciarMantenimiento = async (req, res) => {
 export const completarMantenimiento = async (req, res) => {
     try {
         const { id } = req.params;
-        const { resumenTrabajo, materiales = [] } = req.body; // ✅ Solo JSON
+        const { resumenTrabajo } = req.body;
+        // Con fotos adjuntas el cuerpo llega como multipart: materiales viene como texto JSON
+        let { materiales = [] } = req.body;
+        if (typeof materiales === 'string') {
+            try {
+                materiales = materiales.trim() ? JSON.parse(materiales) : [];
+            } catch {
+                return res.status(400).json({ success: false, message: "materiales debe ser un array JSON válido" });
+            }
+        }
 
         if (!resumenTrabajo) {
             return res.status(400).json({
@@ -761,6 +770,29 @@ export const completarMantenimiento = async (req, res) => {
             return res.status(400).json({ success: false, message: errorMateriales });
         }
 
+        // Fotos adjuntas (opcionales): antes se aceptaban y se descartaban sin avisar.
+        // Por defecto son fotos 'despues'; se puede mandar tipo='antes'.
+        const archivos = req.files || [];
+        const tipoFoto = req.body.tipo || 'despues';
+        if (archivos.length > 0 && !TIPOS_FOTO.includes(tipoFoto)) {
+            return res.status(400).json({
+                success: false,
+                message: "El tipo de foto debe ser 'antes' o 'despues'"
+            });
+        }
+        const fotos = archivos.map((file) => ({
+            tipo: tipoFoto,
+            ruta_archivo: `/uploads/mantenimientos/${file.filename}`,
+            descripcion: file.originalname,
+            datos_imagen: fs.readFileSync(file.path)
+        }));
+        if (fotos.some((foto) => !esImagenValida(foto.datos_imagen))) {
+            return res.status(400).json({
+                success: false,
+                message: "Solo se permiten imágenes (JPEG, PNG, GIF, WEBP)"
+            });
+        }
+
         const mantenimiento = await Mantenimiento.buscarPorId(id);
         if (!mantenimiento) {
             return res.status(404).json({
@@ -771,13 +803,15 @@ export const completarMantenimiento = async (req, res) => {
 
         logger.log('🔄 Completando mantenimiento:', { 
             id, 
-            materialesCount: materiales.length
+            materialesCount: materiales.length,
+            fotosCount: fotos.length
         });
 
-        // ✅ Solo completar con resumen y materiales - fotos se suben por separado
+        // El temporal de cada foto lo borra el middleware limpiarArchivosTemporales
         const datosCompletar = {
             resumenTrabajo,
-            materiales
+            materiales,
+            fotos
         };
 
         const mantenimientoCompletado = await Mantenimiento.completarMantenimiento(id, datosCompletar);
@@ -788,10 +822,7 @@ export const completarMantenimiento = async (req, res) => {
             mantenimiento: mantenimientoCompletado,
             pdfAvailable: true,
             pdfUrl: `/api/mantenimientos/${id}/reporte-pdf`,
-            suggestions: [
-                "Puedes subir fotos 'después' usando la ruta de subida de fotos",
-                "Puedes descargar el reporte PDF usando el enlace proporcionado"
-            ]
+            fotosGuardadas: fotos.length
         });
         avisarSiMantenimientoCompletado(mantenimiento, mantenimientoCompletado, req.usuarioId);
 

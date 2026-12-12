@@ -12,6 +12,7 @@ export class Mantenimiento {
         this.fechaProgramada = mantenimiento.fechaProgramada;
         this.fechaRealizada = mantenimiento.fechaRealizada;
         this.estado = mantenimiento.estado;
+        this.resumenTrabajo = mantenimiento.resumenTrabajo ?? null;
         this.usuario = mantenimiento.usuario; // Para joins
         this.planta = mantenimiento.planta; // Para joins
         this.checklist = mantenimiento.checklist; // Para joins
@@ -594,7 +595,12 @@ static async buscarCompletoPorId(id, { conImagenes = false } = {}) {
              ORDER BY tipo, created_at`,
             [id]
         );
-        mantenimiento.fotos = fotos.map((foto) => ({ ...foto, url: `/api/mantenimientos/${id}/fotos/${foto.id}` }));
+        // ruta_archivo apuntaba a /uploads/... (disco temporal, no existe en Render):
+        // la foto se sirve desde la BD en la misma url
+        mantenimiento.fotos = fotos.map((foto) => {
+            const url = `/api/mantenimientos/${id}/fotos/${foto.id}`;
+            return { ...foto, ruta_archivo: url, url };
+        });
         
         // Obtener materiales
         const [materiales] = await pool.execute(
@@ -654,11 +660,13 @@ static async subirFotos(mantenimientoId, fotosData) {
                 ]
             );
             
+            const url = `/api/mantenimientos/${mantenimientoId}/fotos/${resultado.insertId}`;
             fotosInsertadas.push({
                 id: resultado.insertId,
                 tipo: foto.tipo,
-                ruta_archivo: foto.ruta_archivo,
-                descripcion: foto.descripcion
+                ruta_archivo: url,
+                descripcion: foto.descripcion,
+                url
             });
         }
         
@@ -720,9 +728,7 @@ static async completarMantenimiento(id, datosCompletar) {
             `UPDATE mantenimientos 
              SET estado = 'completado', 
                  fechaRealizada = NOW(),
-                 descripcion = CONCAT(COALESCE(descripcion, ''), 
-                                   CASE WHEN COALESCE(descripcion, '') != '' THEN '\n\n' ELSE '' END,
-                                   'RESUMEN EJECUCIÓN: ', ?)
+                 resumenTrabajo = ?
              WHERE id = ?`,
             [resumenTrabajo, id]
         );

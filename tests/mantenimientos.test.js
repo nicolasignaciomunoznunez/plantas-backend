@@ -174,7 +174,10 @@ describe("Materiales, completar y PDF", () => {
     const [fila] = await consultar("SELECT * FROM mantenimientos WHERE id = ?", [id]);
     assert.equal(fila.estado, "completado");
     assert.ok(fila.fechaRealizada);
-    assert.match(fila.descripcion, /Cambio de filtro/);
+    // El resumen va en su propia columna y la descripción queda intacta
+    assert.equal(fila.resumenTrabajo, "Cambio de filtro");
+    assert.doesNotMatch(fila.descripcion || "", /RESUMEN EJECUCIÓN/);
+    assert.equal(r.body.mantenimiento.resumenTrabajo, "Cambio de filtro");
   });
 
   it("completar con materiales inválidos → 400 y no cambia el estado", async () => {
