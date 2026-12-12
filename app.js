@@ -16,6 +16,7 @@ import incidenciaRoutes from "./routes/incidenciaRoutes.js";
 import mantenimientoRoutes from "./routes/mantenimientoRoutes.js";
 import reporteRoutes from "./routes/reporteRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
+import { limpiarCacheDashboardTrasCambio } from "./controllers/dashboardController.js";
 import cotizacionRoutes from "./routes/cotizacionRoutes.js";
 import notificacionRoutes from "./routes/notificacionRoutes.js";
 
@@ -195,6 +196,10 @@ if (esProduccion) {
 }
 
 // ==================== RUTAS DE LA API ====================
+// Las escrituras que cambian conteos del dashboard vacían su caché al terminar bien
+for (const ruta of ["/api/plantas", "/api/datos-planta", "/api/incidencias", "/api/mantenimientos", "/api/cotizaciones"]) {
+  app.use(ruta, limpiarCacheDashboardTrasCambio);
+}
 app.use("/api/auth", authRoutes);
 app.use("/api/plantas", plantaRoutes);
 app.use("/api/datos-planta", datoPlantaRoutes);

@@ -151,6 +151,27 @@ describe("Dashboard", () => {
     });
   }
 
+  it("una incidencia nueva se ve al tiro en las métricas (la escritura vacía la caché)", async () => {
+    const antes = await como(tecnicoA).get("/api/dashboard/metricas");
+    assert.equal(antes.status, 200);
+    const pendientes = antes.body.metricas.incidencias.pendientes;
+    assert.equal((await como(tecnicoA).get("/api/dashboard/metricas")).body.fromCache, true);
+
+    const creada = await como(tecnicoA).post("/api/incidencias", { plantId: A, titulo: "Fuga", descripcion: "Pierde agua" });
+    assert.equal(creada.status, 201, JSON.stringify(creada.body));
+
+    const despues = await como(tecnicoA).get("/api/dashboard/metricas");
+    assert.equal(despues.body.fromCache, false);
+    assert.equal(despues.body.metricas.incidencias.pendientes, pendientes + 1);
+  });
+
+  it("una escritura rechazada no vacía la caché", async () => {
+    await como(tecnicoA).get("/api/dashboard/metricas");
+    const r = await como(tecnicoA).post("/api/incidencias", { plantId: B, titulo: "X", descripcion: "Y" });
+    assert.ok(r.status >= 400);
+    assert.equal((await como(tecnicoA).get("/api/dashboard/metricas")).body.fromCache, true);
+  });
+
   it("las plantas del dashboard son solo las del usuario", async () => {
     const r = await como(tecnicoB).get("/api/dashboard/plantas");
     const filas = lista(r.body);

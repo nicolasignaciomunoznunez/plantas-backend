@@ -50,6 +50,21 @@ const clearAllCache = () => {
   logger.log('✅ [DASHBOARD CACHE] Cache global limpiado');
 };
 
+// Un cambio en plantas, incidencias, mantenimientos o lecturas deja viejas las
+// métricas de todos los usuarios que ven esa planta: se vacía la caché entera
+// (es barata de recalcular y así nadie ve conteos atrasados hasta 5 minutos).
+export const limpiarCacheDashboardTrasCambio = (req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  // Se limpia justo antes de responder (y no en 'finish'): la app pide las
+  // métricas apenas recibe la respuesta y no debe alcanzar a leer la caché vieja.
+  const jsonOriginal = res.json.bind(res);
+  res.json = (body) => {
+    if (res.statusCode < 400) clearAllCache();
+    return jsonOriginal(body);
+  };
+  next();
+};
+
 export const obtenerMetricas = async (req, res) => {
   try {
     const { filtrosPlanta = {} } = req;
