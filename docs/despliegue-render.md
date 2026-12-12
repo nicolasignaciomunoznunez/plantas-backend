@@ -85,6 +85,23 @@ Solo si quieres conservar usuarios, plantas, incidencias, etc.
    Si alguna foto pesa más de 6 MB, TiDB la rechaza con `entry too large`:
    tendrás que reducirla o dejarla fuera.
 
+### 1.4 Actualizar una BD que ya existe
+
+`db:instalar` crea las tablas que faltan, pero **no añade columnas** a tablas
+que ya existen. Cada vez que el código trae una migración nueva (por ejemplo
+`2026-12-09_tecnico_asignado.sql`), pon al día la BD de TiDB **antes o justo
+después** de que Render despliegue, o la API responderá 500 (en los logs de
+Render: `Unknown column ...`):
+
+```powershell
+# mismas variables $env:MYSQL... del paso 1.1
+npm run db:migrar
+```
+
+Revisa qué falta, aplica solo eso y termina con `✅ ... cambio(s) aplicados` o
+`✅ La BD ya estaba al día.` Solo añade tablas, columnas, índices y FK: no
+borra datos y se puede repetir sin riesgo.
+
 ---
 
 ## 2. Correo con Brevo
