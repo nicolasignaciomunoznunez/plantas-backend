@@ -273,9 +273,36 @@ describe("Cliente en la app", () => {
 });
 
 describe("Accesos del equipo", () => {
-  it("técnicos no ven cotizaciones; el admin de otra planta tampoco", async () => {
-    const c = await crear({ clienteId: clienteA.id });
-    assert.equal((await como(tecnicoA).get("/api/cotizaciones")).status, 403);
+  it("el técnico ve las enviadas de sus plantas en solo lectura, sin borradores", async () => {
+    const borrador = await crear({ clienteId: clienteA.id });
+    const { cotizacion: enviada } = await crearYEnviar({ clienteId: clienteA.id });
+
+    const r = await como(tecnicoA).get("/api/cotizaciones");
+    assert.equal(r.status, 200);
+    const ids = lista(r.body).map((x) => x.id);
+    assert.ok(ids.includes(enviada.id));
+    assert.ok(!ids.includes(borrador.id));
+    assert.ok(lista(r.body).every((c) => c.estado !== "borrador" && c.plantId === A));
+    assert.equal(lista((await como(tecnicoA).get("/api/cotizaciones?estado=borrador")).body).length, 0);
+
+    assert.equal((await como(tecnicoA).get(`/api/cotizaciones/${enviada.id}`)).status, 200);
+    assert.equal((await como(tecnicoA).get(`/api/cotizaciones/${borrador.id}`)).status, 404);
+    assert.equal((await como(tecnicoA).get(`/api/cotizaciones/${enviada.id}/pdf`)).status, 200);
+
+    // Solo lectura: no crea, edita, envía, responde ni borra
+    assert.equal((await como(tecnicoA).post(`/api/cotizaciones/${enviada.id}/aprobar`)).status, 403);
+    assert.equal((await como(tecnicoA).post(`/api/cotizaciones/${enviada.id}/rechazar`, {})).status, 403);
+    assert.equal((await como(tecnicoA).put(`/api/cotizaciones/${borrador.id}`, { titulo: "x" })).status, 403);
+    assert.equal((await como(tecnicoA).post(`/api/cotizaciones/${borrador.id}/enviar`)).status, 403);
+    assert.equal((await como(tecnicoA).delete(`/api/cotizaciones/${enviada.id}`)).status, 403);
+  });
+
+  it("el técnico no ve las de plantas ajenas; el admin de otra planta tampoco", async () => {
+    const tecnicoB = await crearUsuario("tecnico");
+    await asignarPlanta(tecnicoB.id, B);
+    const { cotizacion: c } = await crearYEnviar({ clienteId: clienteA.id });
+    assert.equal((await como(tecnicoB).get(`/api/cotizaciones/${c.id}`)).status, 403);
+    assert.ok(!lista((await como(tecnicoB).get("/api/cotizaciones")).body).some((x) => x.id === c.id));
     assert.equal((await como(adminB).get(`/api/cotizaciones/${c.id}`)).status, 403);
     const idsB = lista((await como(adminB).get("/api/cotizaciones")).body).map((x) => x.id);
     assert.ok(!idsB.includes(c.id));
