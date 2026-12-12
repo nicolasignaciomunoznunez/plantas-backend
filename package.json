@@ -10,6 +10,7 @@
     "build": "npm install --only=production",
     "seed": "node db/seed.js",
     "db:instalar": "node db/instalar.js",
+    "db:migrar": "node db/migrar.js",
     "test": "node --import ./tests/preparar.js --test --test-concurrency=1 \"tests/**/*.test.js\""
   },
   "keywords": [
