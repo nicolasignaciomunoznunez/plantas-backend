@@ -31,7 +31,7 @@ const TABLAS_NUEVAS = [
   { tabla: 'peticiones_idempotentes', archivo: '2026-12-07_idempotencia.sql' },
 ];
 
-// Columnas nuevas en tablas existentes (2026-12-09_tecnico_asignado.sql)
+// Columnas nuevas en tablas existentes (2026-12-09_tecnico_asignado.sql y siguientes)
 const COLUMNAS_NUEVAS = [
   {
     tabla: 'incidencias', columna: 'tecnicoAsignadoId',
@@ -46,6 +46,11 @@ const COLUMNAS_NUEVAS = [
     indice: 'idx_mantenimientos_tecnico_asignado',
     indiceSql: 'ALTER TABLE mantenimientos ADD INDEX idx_mantenimientos_tecnico_asignado (tecnicoAsignadoId)',
     fkSql: 'ALTER TABLE mantenimientos ADD CONSTRAINT fk_mantenimientos_tecnico_asignado FOREIGN KEY (tecnicoAsignadoId) REFERENCES users(id) ON DELETE SET NULL',
+  },
+  // 2026-12-12_resumen_mantenimiento.sql (sin índice ni FK)
+  {
+    tabla: 'mantenimientos', columna: 'resumenTrabajo',
+    columnaSql: 'ALTER TABLE mantenimientos ADD COLUMN resumenTrabajo TEXT NULL AFTER estado',
   },
 ];
 
@@ -90,8 +95,8 @@ try {
 
   for (const c of COLUMNAS_NUEVAS) {
     if (!(await existeColumna(c.tabla, c.columna))) await aplicar(`Columna ${c.tabla}.${c.columna}`, c.columnaSql);
-    if (!(await existeIndice(c.tabla, c.indice))) await aplicar(`Índice ${c.indice}`, c.indiceSql);
-    if (!(await existeFk(c.tabla, c.columna))) await aplicar(`FK ${c.tabla}.${c.columna} → users`, c.fkSql);
+    if (c.indice && !(await existeIndice(c.tabla, c.indice))) await aplicar(`Índice ${c.indice}`, c.indiceSql);
+    if (c.fkSql && !(await existeFk(c.tabla, c.columna))) await aplicar(`FK ${c.tabla}.${c.columna} → users`, c.fkSql);
   }
 
   console.log(aplicados ? `✅ ${aplicados} cambio(s) aplicados.` : '✅ La BD ya estaba al día.');

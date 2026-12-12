@@ -6,12 +6,10 @@ export const allowedOrigins = [
   'https://infraexpert.cl',
   'https://plantas-frontend.vercel.app',
   'https://plantas-frontend-xly86glqe.vercel.app',
-  'https://infraexpert.vercel.app',
   'https://api.infraexpert.cl',
   'http://infraexpert.cl',
   'http://www.infraexpert.cl',
   'http://api.infraexpert.cl',
-  'http://infraexpert.vercel.app',
 
   // Desarrollo
   'http://localhost:3000',

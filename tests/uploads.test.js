@@ -141,9 +141,40 @@ describe("Fotos de mantenimientos", () => {
     assert.equal((await fotosDe("mantenimiento_fotos", "mantenimiento_id", mantB)).length, 0);
   });
 
-  it("completar con fotos adjuntas no deja temporales", async () => {
-    const r = await subir(tecnicoA, `/api/mantenimientos/${mantA}/completar`, [png()], { resumenTrabajo: "Listo" });
-    assert.ok(r.status < 500, JSON.stringify(r.body));
+  it("completar con fotos adjuntas las guarda como 'despues' y no deja temporales", async () => {
+    const antes = (await fotosDe("mantenimiento_fotos", "mantenimiento_id", mantA)).length;
+    const r = await subir(tecnicoA, `/api/mantenimientos/${mantA}/completar`, [png("despues.png")], {
+      resumenTrabajo: "Listo",
+      materiales: JSON.stringify([{ material_nombre: "Filtro", cantidad: 1, unidad: "u" }])
+    });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.fotosGuardadas, 1);
+    const fotos = await fotosDe("mantenimiento_fotos", "mantenimiento_id", mantA);
+    assert.equal(fotos.length, antes + 1);
+    assert.ok(fotos.some((f) => f.tipo === "despues"));
+    assert.equal(r.body.mantenimiento.materiales.length, 1);
     assert.deepEqual(await esperarLimpieza(), []);
+  });
+
+  it("completar con un archivo que no es imagen → 400 y no completa", async () => {
+    const otro = await crearMantenimiento(A, tecnicoA.id);
+    const r = await subir(tecnicoA, `/api/mantenimientos/${otro}/completar`,
+      [{ buffer: FALSO_PNG, nombre: "x.png", tipo: "image/png" }], { resumenTrabajo: "Listo" });
+    assert.equal(r.status, 400, JSON.stringify(r.body));
+    const [fila] = await consultar("SELECT estado FROM mantenimientos WHERE id = ?", [otro]);
+    assert.notEqual(fila.estado, "completado");
+    assert.deepEqual(await esperarLimpieza(), []);
+  });
+
+  it("ruta_archivo de las fotos apunta a la url que sirve la imagen", async () => {
+    const r = await subir(tecnicoA, url(mantA), [png()]);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const foto = r.body.fotos[0];
+    assert.equal(foto.ruta_archivo, `/api/mantenimientos/${mantA}/fotos/${foto.id}`);
+    assert.equal(foto.url, foto.ruta_archivo);
+    const completo = await request(app).get(`/api/mantenimientos/${mantA}/completo`).set("Authorization", `Bearer ${tecnicoA.token}`);
+    for (const f of completo.body.mantenimiento.fotos) assert.equal(f.ruta_archivo, f.url);
+    const img = await request(app).get(foto.ruta_archivo).set("Authorization", `Bearer ${tecnicoA.token}`);
+    assert.equal(img.status, 200);
   });
 });

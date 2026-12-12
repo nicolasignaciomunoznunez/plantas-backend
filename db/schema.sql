@@ -115,6 +115,7 @@ CREATE TABLE IF NOT EXISTS mantenimientos (
   fechaProgramada DATETIME NOT NULL,
   fechaRealizada  DATETIME NULL,
   estado          ENUM('pendiente','en_progreso','completado') NOT NULL DEFAULT 'pendiente',
+  resumenTrabajo  TEXT NULL,   -- lo que se hizo, se guarda al completarlo (igual que en incidencias)
   tecnicoAsignadoId INT NULL,  -- técnico que debe hacer el trabajo (lo asigna un admin)
   INDEX idx_mantenimientos_estado_fecha (estado, fechaProgramada),
   INDEX idx_mantenimientos_tecnico_asignado (tecnicoAsignadoId),

@@ -486,7 +486,12 @@ static async buscarCompletaPorId(id, { conImagenes = false } = {}) {
              ORDER BY tipo, created_at`,
             [id]
         );
-        incidencia.fotos = fotos.map((foto) => ({ ...foto, url: `/api/incidencias/${id}/fotos/${foto.id}` }));
+        // ruta_archivo apuntaba a /uploads/... (disco temporal, no existe en Render):
+        // la foto se sirve desde la BD en la misma url
+        incidencia.fotos = fotos.map((foto) => {
+            const url = `/api/incidencias/${id}/fotos/${foto.id}`;
+            return { ...foto, ruta_archivo: url, url };
+        });
         
         // ✅ CORREGIDO: Usar incidencia_id (con guión bajo)
         const [materiales] = await pool.execute(
@@ -546,11 +551,13 @@ static async buscarCompletaPorId(id, { conImagenes = false } = {}) {
                 ]
             );
             
+            const url = `/api/incidencias/${incidenciaId}/fotos/${resultado.insertId}`;
             fotosInsertadas.push({
                 id: resultado.insertId,
                 tipo: foto.tipo,
-                ruta_archivo: foto.ruta_archivo,
-                descripcion: foto.descripcion
+                ruta_archivo: url,
+                descripcion: foto.descripcion,
+                url
             });
         }
         
