@@ -41,22 +41,24 @@ router.post("/publica/:token/aprobar", limitadorPublico, cargarCotizacionPublica
 router.post("/publica/:token/rechazar", limitadorPublico, cargarCotizacionPublica, rechazarCotizacionPublica);
 
 // ==================== RUTAS CON LOGIN ====================
-// Técnicos no ven cotizaciones. Admin: solo de sus plantas. Cliente: solo las suyas.
+// Admin: solo de sus plantas. Cliente: solo las suyas. Técnico: solo lectura de las
+// de sus plantas ya enviadas (para saber qué trabajo viene); no crea, envía ni responde.
 router.use(verificarToken);
 
 const admin = [verificarRol(['admin']), filtrarPlantasPorRol()];
 const adminOCliente = [verificarRol(['admin', 'cliente']), filtrarPlantasPorRol()];
+const lectura = [verificarRol(['admin', 'cliente', 'tecnico']), filtrarPlantasPorRol()];
 
 // Solicitudes del cliente (antes de /:id para que "solicitudes" no se tome como id)
 router.post("/solicitudes", verificarRol(["cliente"]), filtrarPlantasPorRol(), idempotencia(), crearSolicitud);
 router.get("/solicitudes", ...adminOCliente, obtenerSolicitudes);
 router.post("/solicitudes/:id/descartar", ...admin, descartarSolicitud);
 
-router.get("/", ...adminOCliente, obtenerCotizaciones);
+router.get("/", ...lectura, obtenerCotizaciones);
 router.post("/", ...admin, crearCotizacion);
 
-router.get("/:id", ...adminOCliente, cargarCotizacion, obtenerCotizacion);
-router.get("/:id/pdf", ...adminOCliente, cargarCotizacion, descargarPdfCotizacion);
+router.get("/:id", ...lectura, cargarCotizacion, obtenerCotizacion);
+router.get("/:id/pdf", ...lectura, cargarCotizacion, descargarPdfCotizacion);
 router.post("/:id/aprobar", ...adminOCliente, cargarCotizacion, aprobarCotizacion);
 router.post("/:id/rechazar", ...adminOCliente, cargarCotizacion, rechazarCotizacion);
 

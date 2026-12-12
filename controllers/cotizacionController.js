@@ -104,6 +104,7 @@ const validarCuerpo = async (req, { parcial = false } = {}) => {
 };
 
 const esCliente = (req) => req.usuario?.rol === 'cliente';
+const esTecnico = (req) => req.usuario?.rol === 'tecnico';
 
 const esDelCliente = (req, cotizacion) =>
     Number(cotizacion.clienteId) === Number(req.usuarioId) ||
@@ -117,7 +118,8 @@ const MENSAJES_NO_RESPONDIBLE = {
 };
 
 // Middleware: carga la cotización de :id en req.cotizacion y verifica acceso.
-// Admin/superadmin: por planta. Cliente: solo las suyas y ya enviadas (404 si no).
+// Admin/superadmin: por planta. Técnico: por planta y ya enviadas. Cliente: solo las suyas
+// y ya enviadas (404 si no).
 export const cargarCotizacion = async (req, res, next) => {
     try {
         const id = Number(req.params.id);
@@ -127,7 +129,9 @@ export const cargarCotizacion = async (req, res, next) => {
         await Cotizacion.marcarVencidas();
         const cotizacion = await Cotizacion.buscarPorId(id);
 
-        if (!cotizacion || (esCliente(req) && (cotizacion.estado === 'borrador' || !esDelCliente(req, cotizacion)))) {
+        if (!cotizacion ||
+            (esCliente(req) && (cotizacion.estado === 'borrador' || !esDelCliente(req, cotizacion))) ||
+            (esTecnico(req) && cotizacion.estado === 'borrador')) {
             return res.status(404).json({ success: false, message: "Cotización no encontrada" });
         }
         if (!esCliente(req) && !(await puedeAccederPlanta(req, cotizacion.plantId))) {
@@ -189,6 +193,7 @@ export const obtenerCotizaciones = async (req, res) => {
             filtros.cliente = { id: req.usuarioId, email: req.usuario.email };
         } else {
             filtros.plantaIds = req.filtrosPlanta?.plantaIds;
+            if (esTecnico(req)) filtros.sinBorradores = true;
         }
 
         const { cotizaciones, total } = await Cotizacion.obtenerTodas(limite, pagina, filtros);

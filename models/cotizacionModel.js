@@ -221,8 +221,8 @@ export class Cotizacion {
         }
     }
 
-    // Listado. filtros: plantaIds (admin), cliente { id, email } (solo las suyas y ya enviadas),
-    // estado, plantId
+    // Listado. filtros: plantaIds (admin, técnico), cliente { id, email } (solo las suyas y ya enviadas),
+    // sinBorradores (técnico), estado, plantId
     static async obtenerTodas(limite = 50, pagina = 1, filtros = {}) {
         try {
             const condiciones = [];
@@ -235,6 +235,7 @@ export class Cotizacion {
                 condiciones.push(`(c.clienteId = ? OR c.clienteEmail = ?)`, `c.estado <> 'borrador'`);
                 valores.push(filtros.cliente.id, filtros.cliente.email);
             }
+            if (filtros.sinBorradores) condiciones.push(`c.estado <> 'borrador'`);
             if (filtros.estado) {
                 condiciones.push(`c.estado = ?`);
                 valores.push(filtros.estado);
